@@ -389,6 +389,7 @@ export async function newsletterTick(request: Request): Promise<Response> {
   try {
     const s = await settings(db);
     if (request.headers.get("x-newsletter-mode") === "preview") {
+      editorialPhase = true;
       tok = await lock(db);
       const nextNumber = await must(db.rpc("newsletter_next_edition_number"));
       const history = await newsletterHistory(db);
