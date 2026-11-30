@@ -612,6 +612,61 @@ it("signed preview uses the real writer with automation paused and never calls R
     ),
   ).toBe(true);
 });
+it.each([true, false])(
+  "keeps enabled=%s unchanged when a signed preview fails editorial review",
+  async (enabled) => {
+    const f = newsletterTestDb({
+      newsletter_settings: [{ singleton: true, ...config, enabled }],
+      newsletter_campaigns: [],
+      editorial_audit_logs: [
+        {
+          entity_type: "newsletter",
+          entity_id: `${new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" })}:newsletter_writer_review_failed`,
+          action: "newsletter_alert_sent",
+          created_at: new Date().toISOString(),
+        },
+      ],
+    });
+    const rpc = vi.fn(async (name: string) => ({
+      data:
+        name === "newsletter_acquire"
+          ? id
+          : name === "newsletter_next_edition_number"
+            ? 22
+            : true,
+      error: null,
+    }));
+    f.db.rpc = rpc;
+    createClient.mockReturnValue(f.db);
+    const provider = vi.fn();
+    vi.stubGlobal("fetch", provider);
+    vi.mocked(automaticNewsletter).mockRejectedValueOnce(
+      new Error("newsletter_writer_review_failed"),
+    );
+    const result = await newsletterTick(
+      new Request("https://example.invalid", {
+        method: "POST",
+        headers: {
+          "x-worker-signature": "synthetic",
+          "x-worker-issued-at": "1",
+          "x-newsletter-mode": "preview",
+        },
+      }),
+    );
+    expect(result.status).toBe(503);
+    expect(await result.json()).toEqual({
+      ok: false,
+      error: "newsletter_writer_review_failed",
+    });
+    expect(f.tables.newsletter_settings[0]).toMatchObject({
+      enabled,
+      last_error: "newsletter_writer_review_failed",
+    });
+    expect(f.tables.newsletter_campaigns).toEqual([]);
+    expect(provider).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith("newsletter_release", { tok: id });
+  },
+);
 it("unsigned preview is rejected before writer or database access", async () => {
   const result = await newsletterTick(
     new Request("https://example.invalid", {
