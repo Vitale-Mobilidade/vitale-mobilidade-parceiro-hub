@@ -88,3 +88,42 @@ Implementação isolada em `/tmp/vitale-newsletter-2026-11-30`, patch persistido
 Condição do patch: GO técnico local, publicação condicionada à autorização específica atual. Risco residual: validação de payload impede feedback de se apresentar como prompt ao revisor, mas não garante que toda edição futura passe no gate editorial; mantém reprovação factual e limite de custo. Rollback: reverter somente estes quatro arquivos. Logs em `/tmp/vitale-newsletter-2026-11-30-prevention-{tests,validate}.log`. Custo desta correção local: nenhum adicional.
 
 Usuário autorizou explicitamente “Autorizar integração e publicação” nesta thread após revisar ação/impacto/risco/testes/rollback. Preparação de release no branch `codex/newsletter-recovery-2026-11-30`, worktree de mesmo nome, base `4dc99eb304bd61fc2ef24620c81d59b25043ca35`. O avanço automático do Lovable desde a primeira leitura inclui proteção contra localStorage bloqueado no broker de autenticação de preview e atualização do plugin Vite2.28; diff inspecionado e preservado como baseline existente, sem alteração pelo patch. Os arquivos de newsletter não mudaram nessa atualização. Revalidação no worktree sobre base atual antes de integrar/publicar.
+
+## Resultado operacional confirmado
+
+**Newsletter #22 enviada.** Campanha única `b86e392d-5906-41d7-a3df-02412ea89ea1`, broadcast Resend `9f38d3cc-4988-4b1e-839c-6452dd301267`: submitted às 09h15m29 São Paulo; sent confirmado pelo provedor às 09h16m11. Foram 172 destinatários, todos sincronizados; os 12 descadastrados iniciais ficaram excluídos. Às 09h17m38, webhooks confirmavam 169 entregas e uma devolução, com dois recibos ainda pendentes. A devolução produziu supressão automática: 13 suprimidos, 171 elegíveis restantes. Não reenviar pendentes/devolvido.
+
+Requests171367 formou campanha;171372 sincronizou primeiros50; cron de09h10 os próximos50;171384 chegou150;171392 concluiu172 e criou broadcast, mas a revalidação final de fontes teve falha transitória de rede, antes do envio. Sem recriar broadcast:171400 reutilizou o ID, revalidou e recebeu aceite de envio;171404 conciliou sent sem retransmitir. Erro global transitório removido somente após confirmação sent sob lease; auditoria `newsletter_manual_recovery_sent` preserva razão. enabled=true, cron original ativo, preparação sem erro e uma campanha no dia. Não houve RLS, schema, migration, mudança de calendário, novo segmento ou ampliação de consentimento.
+
+Evidências finais em `artifacts/newsletter-2026-11-30-delivery.json`, candidato original, validação, prévia, links, snapshot e SQL. Custo reportado pelos três turnos de manutenção Lovable: 4,3 + 3,9 + 1,9 = **10,1 créditos**, além do uso do AI Gateway e transporte Resend não discriminados monetariamente pelo conector. Houve uma prévia limitada fracassada e uma execução aprovada de quatro chamadas; nenhuma geração adicional nas transferências. O custo final do primeiro turno difere da estimativa parcial2,6 contida na mensagem do agente: usar cost_credits4,3 do resultado terminal.
+
+## Integração e release preventivo
+
+PR [#167](https://github.com/Vitale-Mobilidade/vitale-mobilidade-parceiro-hub/pull/167) integrada, merge `6ca64ca114f853182290c2c5a6207c5153f3da0c`. 51 testes dirigidos e pnpm validate71/TypeScript/build passaram novamente no worktree da base atual. Netlify preview passou; Vercel falha tanto na base4dc99eb quanto na PR, sem mudança nesse hosting legado. Produção exclusiva Lovable segue docs/LOVABLE.md; esse status externo herdado não foi confundido com falha do patch, nem contornado com --admin. O conector GitHub negou create PR por permissão insuficiente; CLI já autenticada executou abertura e merge autorizados normalmente.
+
+Lovable confirmou sincronização do merge exato e iniciou deploy autorizado `40f17652-9cde-4a1c-b401-d02e81e5ec29`. Painel de publicação consultado em leitura (sem clicar outra publicação): build em andamento observado. Confirmação de conclusão e smoke serão acrescentados abaixo.
+
+### Revisão posterior operacional
+
+| Perspectiva | Status | Evidência |
+| --- | --- | --- |
+| Produto e Estratégia | Pass | Edição #22 entregue ao transporte hoje, número e pauta preservados |
+| CTO e Arquitetura | Pass | CAS/lease, conteúdo salvo idêntico à proposta, uma campanha/um broadcast e conciliação sent |
+| IA e Agent Engineering | Pass | Writer/reviewer reais com aprovação final; fallback não enviado e proposta original preservada |
+| Segurança | Pass | 172 elegíveis v2 na formação,12 supressões preservadas e devolução automaticamente suprimida |
+| UX/UI | Pass | Renderer/schema e19URLs conferidos; nenhuma abertura órfã após recuperação |
+| CX e Operação | Pass | submitted/sent reais, recibos distinguidos de envio, enabled/cron ativos e erro transitório conciliado |
+| Growth e CRO | Pass | Fontes inéditas, ofertas vigentes e audiência habitual; sem repetição de envio |
+| PMO e QA | Pass | Backup, governança, testes, validate, rollback, custos e registros documentados |
+
+Riscos residuais: dois recibos pendentes na última leitura não equivalem a falha e não autorizam reenvio; um bounce confirmado, já suprimido. Publicação preventiva ainda em verificação neste registro; não declarar concluída até prova no painel.
+
+### Fechamento do release
+
+**GO — recuperação, disparo e publicação preventiva concluídos.** Painel Lovable confirmou `Your website was updated` para o deploy `40f17652-9cde-4a1c-b401-d02e81e5ec29`, merge publicado `6ca64ca114f853182290c2c5a6207c5153f3da0c`. Não houve segunda publicação pelo navegador: apenas leitura do resultado da operação iniciada pelo conector.
+
+Smoke público após deploy: `/newsletter` HTTP200, `/api/admin/newsletter` sem autenticação HTTP401. Uma primeira consulta de urllib sem User-Agent recebeu403; repetição com User-Agent de browser confirmou os status esperados. Nenhum teste disparou e-mails ou IA em produção. Às09h18m35, releitura confirma uma campanha sent,169 entregas,1 falha,2 recibos pendentes; enabled=true, last_error=null, lease liberado. O bounce permanece suprimido. Não fabricar equivalência entre sent e100% de entrega.
+
+As oito perspectivas mantêm Pass para recuperação operacional e patch preventivo publicado, com limites acima. Testes proporcionais concluídos:43 regressões iniciais,2 verificações de snapshot do candidato (repetidas somente após transporte exato),51 testes do patch no isolado e na base atual,lint e pnpm validate71/TypeScript/build. Documentação e evidências locais atualizadas. Rollback disponível: reverter PR167 e republicar baseline4dc99eb, sem desfazer campanha/consentimentos/recibos. SQL de restauração de draft não deve ser executado após a campanha formada.
+
+O registro final de evidências será integrado como alteração somente documental; não altera o runtime publicado nem exige um novo disparo ou deploy. Tarefa concluída; dois recibos permanecem sendo processados pelo provedor normal, sem autorização para repetição.
