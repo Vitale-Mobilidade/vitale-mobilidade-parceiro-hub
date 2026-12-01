@@ -9,6 +9,7 @@ const reasons: Record<string, string> = {
   podcast_cover_render_failed: "A capa quadrada não pôde ser gerada.",
   podcast_cover_save_failed: "A capa quadrada não pôde ser salva.",
   podcast_queue_audio_missing: "O MP3 está indisponível no armazenamento.",
+  podcast_queue_preparation_unconfirmed: "O episódio foi preparado, mas o banco ainda não confirmou que está pronto para publicação.",
   podcast_queue_empty: "A fila ficou sem um episódio preparado para esta janela.",
   podcast_slot_missed: "Nenhum episódio foi publicado nesta janela.",
   podcast_release_failed: "O Lovable encontrou um erro ao liberar o episódio no RSS.",

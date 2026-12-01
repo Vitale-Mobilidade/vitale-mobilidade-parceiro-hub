@@ -67,6 +67,9 @@ export async function fillPreparedPodcastQueue(
   async function prepare(id: string) {
     try {
       await preparePodcastDraft(db, id);
+      const confirmed = await db.from("podcast_prepared_episodes").select("youtube_id").eq("youtube_id", id).maybeSingle();
+      if (confirmed.error) throw new Error("podcast_queue_read_failed");
+      if (!confirmed.data) throw new Error("podcast_queue_preparation_unconfirmed");
       readyIds.add(id);
     } catch (error) {
       await notifyPodcastError(db, "preparação", id, error);
