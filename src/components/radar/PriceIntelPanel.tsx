@@ -35,13 +35,13 @@ export function PriceIntelPanel({
   // dos rótulos "menor/maior registrado" — incluindo registros reconstruídos sinalizados.
   const scaleMin = metrics.minPrice;
   const scaleMax = metrics.maxPrice;
-  const hasHistory = scaleMin !== null && scaleMax !== null && scaleMax > scaleMin;
+  const hasHistory = scaleMin !== null && scaleMax !== null;
   const span = hasHistory ? scaleMax - scaleMin : 0;
   const position = (value: number) => span > 0 && scaleMin !== null
     ? Math.min(100, Math.max(0, ((value - scaleMin) / span) * 100)) : 50;
   const currentPosition = position(currentPrice);
   const hasQuantileBands = !forming && p25 !== null && p75 !== null && p25 < p75;
-  const showBands = hasHistory;
+  const showBands = hasHistory && span > 0;
   // Com amostra ainda em formação, as cores indicam apenas posição na escala
   // observada (terços), sem classificar o preço como bom ou caro.
   const lowerBand = hasQuantileBands ? position(p25) : 100 / 3;
@@ -139,6 +139,11 @@ export function PriceIntelPanel({
 
         <div className="mt-3">
           <DailyPriceChart series={metrics.series} compact />
+          {metrics.series.some((point) => point.referenceDate) && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Nos dias sem verificação, a linha mantém o último preço conhecido até o próximo registro.
+            </p>
+          )}
         </div>
 
       </div>
