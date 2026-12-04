@@ -186,6 +186,28 @@ describe("newsletter editorial", () => {
       JSON.parse(JSON.parse(request.mock.calls[1][1].body).input).weekday,
     ).toBe(5);
     const instructions = JSON.parse(request.mock.calls[0][1].body).instructions;
+    const writerPayload = JSON.parse(request.mock.calls[0][1].body);
+    const writerInput = JSON.parse(writerPayload.input);
+    const alternatives =
+      writerPayload.text.format.schema.properties.sections.items.anyOf;
+    expect(alternatives).toHaveLength(sources.length);
+    for (const variant of alternatives) {
+      const sourceId = variant.properties.id.enum[0];
+      const ownSource = writerInput.sources.find(
+        (s: { id: string }) => s.id === sourceId,
+      );
+      expect(variant.properties.evidence.items.enum).toEqual(
+        ownSource.quoteExamples,
+      );
+      for (const quote of variant.properties.evidence.items.enum) {
+        expect(
+          ownSource.text.includes(quote) || ownSource.title.includes(quote),
+        ).toBe(true);
+      }
+    }
+    expect(
+      JSON.parse(request.mock.calls[1][1].body).text.format.schema,
+    ).not.toHaveProperty("properties.sections");
     expect(instructions).toContain("dividido pelo número de fontes");
     expect(instructions).toContain("A nao vira Ah");
     // The writer and repair receive composition guidance AND the actual history;
@@ -270,6 +292,13 @@ describe("newsletter editorial", () => {
       "writer_gateway_failed",
     );
     expect(request).toHaveBeenCalledTimes(1);
+  });
+  it("does not pay for a source without any usable literal evidence", async () => {
+    const request = vi.fn();
+    await expect(
+      writeNewsletter([{ id: "empty", title: "Curto", text: "" }], 5, request),
+    ).rejects.toThrow("evidence_source_empty");
+    expect(request).not.toHaveBeenCalled();
   });
   it("renders real image sections, context and unsubscribe without accepting active markup", () => {
     const item = {
