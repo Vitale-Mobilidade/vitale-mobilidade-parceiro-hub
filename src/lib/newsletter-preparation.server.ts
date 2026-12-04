@@ -104,11 +104,16 @@ export async function prepareNewsletterDraft(
       : automaticNewsletter(
           ...args,
           (event) => {
-            if (event.stage === "review")
+            if (
+              event.stage === "review" ||
+              (event.stage === "error" && event.issues?.length)
+            )
               feedback.splice(
                 0,
                 feedback.length,
-                ...event.issues.slice(0, 10).map((s) => s.slice(0, 2000)),
+                ...(event.issues ?? [])
+                  .slice(0, 10)
+                  .map((s) => s.slice(0, 2000)),
               );
           },
           "agent",

@@ -41,6 +41,27 @@ it("persists a safe edition BEFORE the writer, and keeps it when review rejects"
   });
   expect(f.writes.some((w) => w.table === "newsletter_settings")).toBe(false);
 });
+it("persists evidence validation issues when no independent review could run", async () => {
+  const f = newsletterTestDb();
+  writer.mockImplementation(async (...args: any[]) => {
+    if (args[5] === "fallback") return simple;
+    args[4]({
+      stage: "error",
+      attempt: 1,
+      code: "newsletter_writer_evidence_invalid",
+      issues: ["article-0: evidence inválida; copiar a frase literal da fonte"],
+    });
+    throw new Error("newsletter_writer_evidence_invalid");
+  });
+  await run(f.db);
+  expect(f.tables.newsletter_preparations[0].feedback).toEqual([
+    "article-0: evidence inválida; copiar a frase literal da fonte",
+  ]);
+  await run(f.db, new Date("2026-10-18T13:31:00Z"));
+  expect(writer.mock.calls.at(-1)?.[6].feedback).toEqual([
+    "article-0: evidence inválida; copiar a frase literal da fonte",
+  ]);
+});
 it("resumes with persisted reviewer feedback and never pays more than twice across restarts", async () => {
   const f = newsletterTestDb();
   writer.mockImplementation(async (...a: any[]) => {

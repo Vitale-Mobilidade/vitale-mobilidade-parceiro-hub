@@ -366,6 +366,25 @@ function NewsletterOperation() {
       )}
       {data && (
         <>
+          {(!data.settings.enabled || data.settings.last_error) && (
+            <div
+              role="alert"
+              className="rounded-xl border border-amber-300 bg-amber-50 p-4"
+            >
+              <p className="font-bold">
+                {data.settings.enabled
+                  ? "A newsletter precisa de atenção"
+                  : "Automação da newsletter pausada"}
+              </p>
+              <p className="mt-1 text-sm">
+                {!data.settings.enabled &&
+                  "A criação e os próximos envios estão interrompidos. "}
+                {data.settings.last_error &&
+                  `Motivo: ${data.settings.last_error}. `}
+                Confira as configurações e o histórico de envios abaixo.
+              </p>
+            </div>
+          )}
           <div className="grid gap-3 sm:grid-cols-3">
             {[
               ["Todos os cadastrados", data.audience.total, "all"],

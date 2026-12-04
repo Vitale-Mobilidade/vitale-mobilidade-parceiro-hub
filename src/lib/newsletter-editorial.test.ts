@@ -191,6 +191,19 @@ describe("newsletter editorial", () => {
     // The writer and repair receive composition guidance AND the actual history;
     // the independent reviewer retains the same history and rejection authority.
     expect(instructions).toContain("Escolha UM foco editorial");
+    for (const call of request.mock.calls) {
+      const shared = JSON.parse(call[1].body).instructions;
+      expect(shared).toContain("CRITERIOS COMPARTILHADOS");
+      expect(shared).toContain(
+        "coerencia tematica entre esses campos nao e repeticao",
+      );
+      expect(shared).toContain("o corpo pode explicar limitacoes");
+      expect(shared).toContain("nao comprova repeticao editorial");
+      expect(shared).toContain("Nao prometa que sinalizacao");
+    }
+    expect(JSON.parse(request.mock.calls[1][1].body).instructions).toContain(
+      "Nao pare no primeiro erro factual",
+    );
     expect(JSON.parse(request.mock.calls[2][1].body).instructions).toContain(
       "preserve esse foco e mude a abordagem",
     );
@@ -203,6 +216,50 @@ describe("newsletter editorial", () => {
       "mock-key",
     );
     expect(request.mock.calls[0][1].headers["X-Lovable-AIG-SDK"]).toBe("fetch");
+  });
+  it("retains concrete terminal reviewer issues for the next bounded preparation", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "mock-key");
+    const sources = [0, 1, 2, 3].map((i) => ({ ...source, id: `source-${i}` }));
+    const body = {
+      ...draft,
+      sections: sources.map((s) => ({
+        ...draft.sections[0],
+        id: s.id,
+        paragraphs: [sentence.repeat(6)],
+        bullets: [sentence],
+      })),
+    };
+    const issues = [
+      "opening: olhar não comprova que outro condutor viu a bike",
+    ];
+    const response = (value: unknown) =>
+      new Response(
+        JSON.stringify({
+          output: [
+            { content: [{ type: "output_text", text: JSON.stringify(value) }] },
+          ],
+        }),
+      );
+    const request = vi
+      .fn()
+      .mockImplementation(async () =>
+        response(
+          request.mock.calls.length % 2 ? body : { approved: false, issues },
+        ),
+      );
+    const diagnostics: unknown[] = [];
+    await expect(
+      writeNewsletter(sources, 5, request, [], (event) =>
+        diagnostics.push(event),
+      ),
+    ).rejects.toMatchObject({
+      message: "newsletter_writer_review_failed",
+      issues,
+    });
+    expect(diagnostics).toContainEqual(
+      expect.objectContaining({ stage: "error", attempt: 1, issues }),
+    );
+    expect(request).toHaveBeenCalledTimes(4);
   });
   it("fails closed when the AI service is unavailable", async () => {
     vi.stubEnv("LOVABLE_API_KEY", "mock-key");

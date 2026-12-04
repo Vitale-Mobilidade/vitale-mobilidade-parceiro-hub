@@ -99,6 +99,12 @@ import AdminNewsletter from "./AdminNewsletter";
 describe("newsletter people view", () => {
   it("renders the general count, accessible KPI buttons, people and delivery filters", () => {
     const html = renderToStaticMarkup(<AdminNewsletter />);
+    expect(html.indexOf("Automação da newsletter pausada")).toBeLessThan(
+      html.indexOf("Todos os cadastrados"),
+    );
+    expect(html).toContain(
+      "A criação e os próximos envios estão interrompidos.",
+    );
     expect(html).toContain("Todos os cadastrados");
     expect(html).toContain("30 pessoas neste filtro");
     expect(html).toContain("teste@example.test");
