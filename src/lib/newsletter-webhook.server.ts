@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { notifyNewsletterError } from "./newsletter-alert.server";
 
 export function validResendWebhook(
   raw: string,
@@ -129,7 +130,7 @@ export async function resendNewsletterWebhook(request: Request) {
     return Response.json({ ok: true, ignored: true });
   const owned = await db
     .from("newsletter_campaigns")
-    .select("id")
+    .select("id,edition_day")
     .eq("resend_id", broadcast)
     .maybeSingle();
   if (owned.error) return new Response(null, { status: 503 });
@@ -150,7 +151,26 @@ export async function resendNewsletterWebhook(request: Request) {
     p_email_id:
       typeof event.data.email_id === "string" ? event.data.email_id : null,
   });
-  return error
-    ? new Response(null, { status: 503 })
-    : Response.json({ ok: true });
+  if (error) {
+    await notifyNewsletterError(
+      db,
+      owned.data.edition_day,
+      "newsletter_webhook_record_failed",
+    );
+    return new Response(null, { status: 503 });
+  }
+  const problems: Record<string, string> = {
+    "email.complained": "newsletter_spam_complaint_contact_suppressed",
+    "email.bounced": "newsletter_recipient_bounced",
+    "email.failed": "newsletter_recipient_failed",
+  };
+  const problem = problems[event.type];
+  // Also run after an event replay: a stored receipt must not lose its failed alert.
+  // The existing per-edition/error audit and provider key deduplicate accepted alerts.
+  if (
+    problem &&
+    !(await notifyNewsletterError(db, owned.data.edition_day, problem))
+  )
+    return new Response(null, { status: 503 });
+  return Response.json({ ok: true });
 }

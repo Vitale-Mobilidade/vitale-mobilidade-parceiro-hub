@@ -81,5 +81,28 @@ it("never alerts lock contention and never masks a database or provider failure"
   f.failNext("editorial_audit_logs", "select");
   await expect(
     notifyNewsletterError(f.db, "2026-10-28", "newsletter_database_failed"),
-  ).resolves.toBeUndefined();
+  ).resolves.toBe(false);
+});
+it("explains individual suppression, records the provider receipt and acknowledges replay", async () => {
+  vi.stubEnv("RESEND_API_KEY", "synthetic");
+  vi.stubEnv("LOVABLE_API_KEY", "");
+  const request = vi
+    .fn()
+    .mockResolvedValue(new Response('{"id":"alert-receipt"}'));
+  vi.stubGlobal("fetch", request);
+  const f = newsletterTestDb({
+    newsletter_settings: [
+      { singleton: true, from_email: "newsletter@example.com" },
+    ],
+  });
+  const code = "newsletter_spam_complaint_contact_suppressed";
+  expect(await notifyNewsletterError(f.db, "2026-12-04", code)).toBe(true);
+  expect(await notifyNewsletterError(f.db, "2026-12-04", code)).toBe(true);
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(request.mock.calls[0][1].body).text).toContain(
+    "não pausa a automação",
+  );
+  expect(f.tables.editorial_audit_logs[0].detail.provider_id).toBe(
+    "alert-receipt",
+  );
 });

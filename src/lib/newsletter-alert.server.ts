@@ -8,11 +8,22 @@ export async function notifyNewsletterError(
   day: string,
   code: string,
 ) {
-  if (code === "newsletter_busy" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+  if (code === "newsletter_busy" || !/^\d{4}-\d{2}-\d{2}$/.test(day))
+    return true;
   const reason = /^[a-z0-9_]{1,100}$/.test(code)
     ? code
     : "newsletter_operation_failed";
   const identity = `${day}:${reason}`;
+  const explanations: Record<string, string> = {
+    newsletter_spam_complaint_contact_suppressed:
+      "Uma pessoa marcou esta edição como spam. O contato foi suprimido; a denúncia não pausa a automação dos demais inscritos.",
+    newsletter_recipient_bounced:
+      "O provedor devolveu uma entrega desta edição. O contato foi suprimido; confira os recibos no painel.",
+    newsletter_recipient_failed:
+      "O provedor informou falha em uma entrega desta edição. Confira o motivo e os recibos no painel antes de qualquer reenvio.",
+    newsletter_webhook_record_failed:
+      "Não foi possível registrar um recibo do provedor. O webhook sinalizou falha para permitir nova tentativa; confira o estado no painel.",
+  };
   try {
     const prior = await db
       .from("editorial_audit_logs")
@@ -28,7 +39,7 @@ export async function notifyNewsletterError(
       prior.data?.action === "newsletter_alert_sent" ||
       (prior.data && Date.parse(prior.data.created_at) > Date.now() - 600_000)
     )
-      return;
+      return prior.data?.action === "newsletter_alert_sent";
     const settings = await db
       .from("newsletter_settings")
       .select("from_email")
@@ -56,19 +67,23 @@ export async function notifyNewsletterError(
           from: settings.data.from_email,
           to: [EDITORIAL_ALERT_RECIPIENT],
           subject: `Vitale: newsletter de ${day} precisa de atenção`,
-          text: `A newsletter de ${day} encontrou um erro.\nMotivo: ${reason}\nA automação tentará recuperar o que for seguro; este alerta não confirma envio da edição.\nConfira o estado e a prévia no painel:\nhttps://vitalemobilidade.com/admin/newsletter`,
+          text: `A newsletter de ${day} precisa de atenção.\nMotivo: ${reason}\n${explanations[reason] ?? "A automação tentará recuperar o que for seguro; este alerta não confirma envio da edição."}\nConfira o estado e a prévia no painel:\nhttps://vitalemobilidade.com/admin/newsletter`,
         }),
       },
     );
     if (!response.ok) throw new Error("newsletter_alert_delivery_failed");
+    const receipt = await response.json();
+    if (typeof receipt?.id !== "string" || !receipt.id)
+      throw new Error("newsletter_alert_delivery_failed");
     const saved = await db.from("editorial_audit_logs").insert({
       actor: null,
       action: "newsletter_alert_sent",
       entity_type: "newsletter",
       entity_id: identity,
-      detail: { day, code: reason },
+      detail: { day, code: reason, provider_id: receipt.id },
     });
     if (saved.error) throw new Error("newsletter_alert_audit_failed");
+    return true;
   } catch {
     console.error("[newsletter] newsletter_alert_failed", day, reason);
     try {
@@ -82,5 +97,6 @@ export async function notifyNewsletterError(
     } catch {
       /* Never mask the original preparation/delivery result. */
     }
+    return false;
   }
 }
