@@ -1,8 +1,13 @@
 import type { DailyPoint } from "./price-daily";
 
+/** Referências carregadas são visíveis, mas continuam sem nova verificação. */
+export function hasChartPrice(point: DailyPoint): boolean {
+  return (point.verification !== "missing" || !!point.referenceDate) && Number.isFinite(point.close) && point.close > 0;
+}
+
 /** Escala factual do gráfico: todos os preços disponíveis cabem no eixo vertical. */
 export function chartEvidence(series: DailyPoint[]) {
-  const allAvailable = series.filter(p => p.verification !== "missing" && Number.isFinite(p.close) && p.close > 0).map(p => p.close);
+  const allAvailable = series.filter(hasChartPrice).map(p => p.close);
   if (!allAvailable.length) return { domain: null };
   const high = Math.max(...allAvailable);
   // O zero dá contexto ao valor; a folga superior mantém picos reais legíveis.
@@ -12,7 +17,7 @@ export function chartEvidence(series: DailyPoint[]) {
 
 /** Escala focada nas variações dos preços disponíveis para o destaque do Radar. */
 export function chartVariationDomain(series: DailyPoint[]): [number, number] | null {
-  const available = series.filter(p => p.verification !== "missing" && Number.isFinite(p.close) && p.close > 0).map(p => p.close);
+  const available = series.filter(hasChartPrice).map(p => p.close);
   if (!available.length) return null;
   const min = Math.min(...available);
   const max = Math.max(...available);

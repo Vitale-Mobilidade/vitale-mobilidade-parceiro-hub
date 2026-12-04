@@ -6,7 +6,8 @@
  * confirmado e com que qualidade ele foi observado.
  *
  * Regras de honestidade:
- *  - Dia sem execução bem-sucedida é LACUNA, nunca preço repetido.
+ *  - Dia sem execução bem-sucedida permanece sem verificação. A apresentação
+ *    contínua pode carregar o último preço conhecido, com origem explícita.
  *  - Dia reconstruído é sinalizado e não sustenta alegação forte.
  *  - Sem 14 dias verificados, sem 80% de cobertura ou com menos de 2 preços
  *    distintos, a leitura é "Histórico em formação".
@@ -29,6 +30,8 @@ export interface DailyPoint {
   lastVerifiedAt: string | null;
   changed: boolean;
   verification: Verification;
+  /** Apenas apresentação: último dia com preço que sustenta esta referência. */
+  referenceDate?: string;
 }
 
 export interface DailyMetrics {
@@ -41,7 +44,7 @@ export interface DailyMetrics {
   coverage: number;
   minPrice: number | null;
   maxPrice: number | null;
-  typicalPrice: number | null; // mediana dos fechamentos diários
+  typicalPrice: number | null; // mediana dos fechamentos (e referências, na apresentação contínua)
   p25: number | null;
   p75: number | null;
   distinctPrices: number;
@@ -52,7 +55,7 @@ export interface DailyMetrics {
   firstDay: string | null;
   lastDay: string | null;
   lastVerifiedAt: string | null;
-  /** Série expandida dia a dia, com lacunas explícitas. */
+  /** Série expandida; referências visuais continuam marcadas como missing. */
   series: DailyPoint[];
 }
 
@@ -184,29 +187,75 @@ export function dailyMetrics(
   window: DailyWindow = 30,
   today: string = saoPauloDay(),
 ): DailyMetrics {
-  const expanded = expandDaily(input.daily, window, today);
+  return metricsFromSeries(expandDaily(input.daily, window, today), input.currentPrice);
+}
+
+/**
+ * Série visual contínua: encontra a referência ANTES de recortar a janela.
+ * Não cria observações nem preenche datas anteriores ao primeiro preço.
+ */
+export function expandContinuousDaily(
+  series: DailyPoint[],
+  window: DailyWindow = 30,
+  today: string = saoPauloDay(),
+): DailyPoint[] {
+  const clean = sanitize(series).filter((p) => p.verification !== "missing");
+  const expanded = expandDaily(clean, window, today);
+  if (!expanded.length) return [];
+  let previous = clean.filter((p) => p.date < expanded[0].date).at(-1);
+  return expanded.map((p) => {
+    if (p.verification !== "missing") {
+      previous = p;
+      return p;
+    }
+    if (!previous) return p;
+    return {
+      ...p,
+      close: previous.close,
+      low: previous.close,
+      high: previous.close,
+      lastVerifiedAt: previous.lastVerifiedAt,
+      referenceDate: previous.date,
+    };
+  });
+}
+
+/** Apresentação do detalhe; rankings/qualidade continuam usando dailyMetrics. */
+export function continuousDailyMetrics(
+  input: { daily: DailyPoint[]; currentPrice: number },
+  window: DailyWindow = 30,
+  today: string = saoPauloDay(),
+): DailyMetrics {
+  const observed = dailyMetrics(input, window, today);
+  const view = metricsFromSeries(expandContinuousDaily(input.daily, window, today), input.currentPrice);
+  // Carregar um preço não pode promover a classificação analítica da janela.
+  return { ...view, classification: observed.classification };
+}
+
+function metricsFromSeries(expanded: DailyPoint[], currentPrice: number): DailyMetrics {
   const real = expanded.filter((p) => p.verification !== "missing");
   const verified = real.filter(isVerified);
   const reconstructed = real.filter((p) => p.verification === "reconstructed");
+  const available = expanded.filter((p) => p.verification !== "missing" || p.referenceDate);
 
-  const closes = real.map((p) => p.close);
+  const closes = available.map((p) => p.close);
   const sorted = [...closes].sort((a, b) => a - b);
   const distinct = Array.from(new Set(closes));
 
-  const minPrice = real.length ? Math.min(...real.map((p) => p.low)) : null;
-  const maxPrice = real.length ? Math.max(...real.map((p) => p.high)) : null;
+  const minPrice = available.length ? Math.min(...available.map((p) => p.low)) : null;
+  const maxPrice = available.length ? Math.max(...available.map((p) => p.high)) : null;
   const typicalPrice = quantile(sorted, 0.5);
   const p25 = quantile(sorted, 0.25);
   const p75 = quantile(sorted, 0.75);
 
   let previousPrice: number | null = null;
   for (let i = closes.length - 1; i >= 0; i--) {
-    if (closes[i] !== input.currentPrice) {
+    if (closes[i] !== currentPrice) {
       previousPrice = closes[i];
       break;
     }
   }
-  const deltaAbs = previousPrice === null ? null : input.currentPrice - previousPrice;
+  const deltaAbs = previousPrice === null ? null : currentPrice - previousPrice;
   const deltaPct = previousPrice ? ((deltaAbs as number) / previousPrice) * 100 : null;
 
   const expectedDays = expanded.length;
@@ -217,9 +266,9 @@ export function dailyMetrics(
 
   let classification: Classification = "forming";
   if (!forming) {
-    if (minPrice !== null && input.currentPrice <= minPrice) classification = "lowest";
-    else if (p25 !== null && input.currentPrice <= p25) classification = "good";
-    else if (p75 !== null && input.currentPrice <= p75) classification = "typical";
+    if (minPrice !== null && currentPrice <= minPrice) classification = "lowest";
+    else if (p25 !== null && currentPrice <= p25) classification = "good";
+    else if (p75 !== null && currentPrice <= p75) classification = "typical";
     else classification = "above";
   }
 

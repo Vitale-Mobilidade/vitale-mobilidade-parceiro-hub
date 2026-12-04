@@ -13,7 +13,7 @@ import { BikeHubComparison } from "@/components/radar/BikeHubComparison";
 import { UnavailableExplainer } from "@/components/radar/UnavailableExplainer";
 import { lastConfirmedDay } from "@/lib/radar-unavailable";
 import { formatBRL, formatDateBR, isSafePurchaseLink } from "@/lib/price-tracker";
-import { dailyMetrics, expandDaily, type DailyPoint, type DailyWindow } from "@/lib/price-daily";
+import { continuousDailyMetrics, expandDaily, type DailyPoint, type DailyWindow } from "@/lib/price-daily";
 import { trackRadar } from "@/lib/radar-analytics";
 import { trackAffiliateClick } from "@/lib/affiliate-analytics";
 import { QuizBanner } from "@/components/site/DecisionBanners";
@@ -77,7 +77,7 @@ const AcompanhamentoBike = ({ initial }: { initial: RadarBikeData }) => {
   const metrics = useMemo(
     () =>
       bike && currentPrice !== null
-        ? dailyMetrics({ daily: bike.daily ?? [], currentPrice }, window)
+        ? continuousDailyMetrics({ daily: bike.daily ?? [], currentPrice }, window)
         : null,
     [bike, currentPrice, window],
   );

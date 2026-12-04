@@ -2,7 +2,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { formatBRL, formatDateBR, formatDateTimeBR } from "@/lib/price-tracker";
 import { type DailyPoint } from "@/lib/price-daily";
 import { lastRealIndex, unavailableMessage } from "@/lib/radar-unavailable";
-import { chartEvidence, chartVariationDomain } from "@/lib/radar-chart";
+import { chartEvidence, chartVariationDomain, hasChartPrice } from "@/lib/radar-chart";
 
 interface Props {
   series: DailyPoint[];
@@ -25,14 +25,14 @@ interface Row {
 function toRows(series: DailyPoint[], markLastUnavailable: boolean): Row[] {
   const unavailableIdx = markLastUnavailable ? lastRealIndex(series) : -1;
   return series.map((p, i) => {
-    const missing = p.verification === "missing";
-    const value = !missing && Number.isFinite(p.close) && p.close > 0 ? p.close : null;
+    const available = hasChartPrice(p);
+    const value = available ? p.close : null;
     return {
       date: p.date,
       label: formatDateBR(p.date),
       value,
       unavailable: i === unavailableIdx,
-      point: missing ? null : p,
+      point: available ? p : null,
     };
   });
 }
@@ -52,7 +52,8 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: { paylo
   return (
     <div className="rounded-lg border border-border bg-card p-3 text-xs shadow-md">
       <p className="font-semibold">{row.label}</p>
-      <p className="mt-1">Fechamento: <strong>{formatBRL(p.close)}</strong></p>
+      <p className="mt-1">{p.referenceDate ? "Último preço conhecido" : "Fechamento"}: <strong>{formatBRL(p.close)}</strong></p>
+      {p.referenceDate && <p className="text-muted-foreground">Referência de {formatDateBR(p.referenceDate)}; sem nova verificação neste dia.</p>}
       {p.low !== p.high && (
         <p>
           Mínima {formatBRL(p.low)} · Máxima {formatBRL(p.high)}
