@@ -13,7 +13,26 @@ export async function notifyNewsletterError(
   const reason = /^[a-z0-9_]{1,100}$/.test(code)
     ? code
     : "newsletter_operation_failed";
-  const identity = `${day}:${reason}`;
+  const editorialCodes = [
+    "newsletter_editorial_approval_required",
+    "newsletter_writer_review_failed",
+    "newsletter_writer_evidence_invalid",
+    "newsletter_writer_opening_invalid",
+    "newsletter_writer_source_mismatch",
+    "newsletter_writer_length_invalid",
+    "newsletter_writer_sales_headline",
+    "newsletter_writer_repeated_opening",
+    "newsletter_writer_invalid_output",
+    "newsletter_writer_editorial_copy_required",
+  ];
+  const category = editorialCodes.includes(reason)
+    ? "newsletter_editorial_preparation_failed"
+    : reason;
+  const identity = `${day}:${category}`;
+  const identities =
+    category === "newsletter_editorial_preparation_failed"
+      ? [identity, ...editorialCodes.map((code) => `${day}:${code}`)]
+      : [identity];
   const explanations: Record<string, string> = {
     newsletter_spam_complaint_contact_suppressed:
       "Uma pessoa marcou esta edição como spam. O contato foi suprimido; a denúncia não pausa a automação dos demais inscritos.",
@@ -29,7 +48,7 @@ export async function notifyNewsletterError(
       .from("editorial_audit_logs")
       .select("action,created_at")
       .eq("entity_type", "newsletter")
-      .eq("entity_id", identity)
+      .in("entity_id", identities)
       .in("action", ["newsletter_alert_sent", "newsletter_alert_failed"])
       .order("created_at", { ascending: false })
       .limit(1)
@@ -80,7 +99,7 @@ export async function notifyNewsletterError(
       action: "newsletter_alert_sent",
       entity_type: "newsletter",
       entity_id: identity,
-      detail: { day, code: reason, provider_id: receipt.id },
+      detail: { day, code: reason, category, provider_id: receipt.id },
     });
     if (saved.error) throw new Error("newsletter_alert_audit_failed");
     return true;
@@ -92,7 +111,7 @@ export async function notifyNewsletterError(
         action: "newsletter_alert_failed",
         entity_type: "newsletter",
         entity_id: identity,
-        detail: { day, code: reason },
+        detail: { day, code: reason, category },
       });
     } catch {
       /* Never mask the original preparation/delivery result. */

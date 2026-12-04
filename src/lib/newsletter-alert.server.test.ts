@@ -106,3 +106,62 @@ it("explains individual suppression, records the provider receipt and acknowledg
     "alert-receipt",
   );
 });
+it("groups writer rejection and exhausted preparation into one editorial incident", async () => {
+  vi.stubEnv("RESEND_API_KEY", "synthetic");
+  vi.stubEnv("LOVABLE_API_KEY", "");
+  const request = vi.fn().mockResolvedValue(new Response('{"id":"incident"}'));
+  vi.stubGlobal("fetch", request);
+  const f = newsletterTestDb({
+    newsletter_settings: [
+      { singleton: true, from_email: "news@example.invalid" },
+    ],
+  });
+  await notifyNewsletterError(
+    f.db,
+    "2026-12-04",
+    "newsletter_writer_review_failed",
+  );
+  await notifyNewsletterError(
+    f.db,
+    "2026-12-04",
+    "newsletter_editorial_approval_required",
+  );
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(f.tables.editorial_audit_logs[0].entity_id).toBe(
+    "2026-12-04:newsletter_editorial_preparation_failed",
+  );
+  expect(f.tables.editorial_audit_logs[0].detail.code).toBe(
+    "newsletter_writer_review_failed",
+  );
+});
+it("honors alerts sent under old editorial codes without suppressing a new transport incident", async () => {
+  vi.stubEnv("RESEND_API_KEY", "synthetic");
+  vi.stubEnv("LOVABLE_API_KEY", "");
+  const request = vi.fn().mockResolvedValue(new Response('{"id":"transport"}'));
+  vi.stubGlobal("fetch", request);
+  const f = newsletterTestDb({
+    newsletter_settings: [
+      { singleton: true, from_email: "news@example.invalid" },
+    ],
+    editorial_audit_logs: [
+      {
+        entity_type: "newsletter",
+        entity_id: "2026-12-04:newsletter_writer_review_failed",
+        action: "newsletter_alert_sent",
+        created_at: new Date().toISOString(),
+      },
+    ],
+  });
+  expect(
+    await notifyNewsletterError(
+      f.db,
+      "2026-12-04",
+      "newsletter_editorial_approval_required",
+    ),
+  ).toBe(true);
+  expect(request).not.toHaveBeenCalled();
+  expect(
+    await notifyNewsletterError(f.db, "2026-12-04", "provider_campaign_failed"),
+  ).toBe(true);
+  expect(request).toHaveBeenCalledTimes(1);
+});

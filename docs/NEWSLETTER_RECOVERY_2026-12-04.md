@@ -51,3 +51,32 @@ Validações locais aprovadas:39 testes direcionados (webhook/autenticidade/aler
 | PMO e QA | Pass |39 testes,SQL isolado,lint,validate71/build;rollback preparado |
 
 GO técnico para o patch no escopo produtivo já solicitado pelo responsável; implantação e envio ainda não confirmados. A prévia request190070 falhou com newsletter_writer_review_failed e não criou campanha. Uma execução adicional limitada com diagnósticos foi solicitada no runtime integrado (mensagem umsg_01m90jnxc2f69rk3mk6nfn4kzh); não repetir geração sem examinar seu resultado.
+
+## Ampliação solicitada: confiabilidade e velocidade da redação
+
+O responsável apresentou os dois alertas de hoje e pediu reduzir erros e acertar mais rápido, preservando recuperação/envio. A execução integrada terminou reprovada: revisão1 apontou afirmação insegura no headline/abertura (olhar/seta não confirmam que o ciclista foi visto); revisão2 trouxe repetição de foco entre assunto/headline/abertura atuais, reaproveitamento de abordagem em article-0/bike e abertura negativa em video-0. Nenhum candidato aprovado ou campanha foi criado. Artefato privado do runtime preserva dois drafts/diagnósticos. Custo terminal reportado pelo conector:4,6 créditos, além de IA não discriminada; a estimativa3,7 no texto não é o total terminal.
+
+Os alertas das13h06m58 e13h09m26 UTC são de motivos diferentes (writer_review_failed e editorial_approval_required), mas representam a mesma falha editorial de preparação. A deduplicação atual por código permite os dois avisos; agrupar essa família por edição sem perder o código original no registro.
+
+### Revisão prévia da ampliação
+
+| Perspectiva | Impacto | Risco | Dependências | Recomendação |
+| --- | --- | --- | --- | --- |
+| Produto | Reduzir falhas evitáveis sem perder voz/qualidade | Reduzir qualidade para conseguir envio | Contrato coerente de edição e fontes | Prosseguir preservando veto factual |
+| CTO | Mesmo writer/reviewer, chamadas e limites | Aumentar custo ou loop | Limite2 drafts/4 chamadas/120s intacto | Nenhum retry/modelo extra |
+| IA | Compartilhar critérios e conservar issues úteis | Revisor inventar regras ou feedback virar instrução | Critérios iguais; dados não confiáveis; regressões | Coerência de foco não é repetição histórica; limitações factuais permitidas no corpo |
+| Segurança | Impedir garantias de visibilidade sem fonte | Relaxar grounding | Fatos/números/cenários/evidence e consentimento intactos | Mesmo bloqueio factual independente |
+| UX | Aviso compreensível por incidente | Duplicar alerta com códigos diferentes | Agrupamento compatível com histórico já enviado | Um incidente editorial por edição |
+| CX | Correção recebe erros reais, sem operação manual cega | Perder rastreio das tentativas | Persistência no feedback existente | Propagar issues de validação local e revisão |
+| Growth | Variação de ângulo sem rejeitar dado cadastral repetido | Repetir fonte ou edição | Dedupe de fontes/novidade intactos | Repetição factual de ficha não é, sozinha, cópia editorial |
+| PMO/QA | Mudança pequena no contrato da geração | Prometer ganho estatístico com um caso | Testes sem IA e um piloto real limitado | Registrar resultado observado, sem prometer taxa de acerto |
+
+Decisão antes da implementação: critérios compartilhados explicitam que assunto/headline/abertura mantêm o mesmo foco sem copiar frases; positividade do gancho global não proíbe ressalva factual no corpo; catálogo pode repetir uma especificação, mas texto/ângulo não pode ser cópia histórica. Revisor deve avaliar tudo na primeira rodada e não criar requisitos ausentes. Preservar erros concretos no canal de diagnostics/feedback existente. Agrupar códigos de falha editorial em um aviso por edição, consultando identidades antigas para não repetir avisos já enviados. Sem ampliar schema, budget, chamadas ou tempo. Rollback por revert desses arquivos; nova execução real somente depois de testes e implantação, usando os diagnósticos existentes como dados, nunca como autorização para ignorar as fontes.
+
+### Ampliação implementada e validada localmente
+
+Writer e reviewer recebem o mesmo contrato de critérios, com revisão completa desde a primeira rodada e veto a garantias de visibilidade. A falha final carrega suas issues; erros de evidence sem revisão também passam pelo diagnostic e são persistidos como feedback para a próxima preparação limitada. Falhas editoriais de preparação compartilham uma identidade de alerta, incluindo consulta às identidades antigas já notificadas; falhas de transporte continuam incidentes separados. Não houve troca de modelo, aumento de chamadas/tempo ou remoção de gate factual, fonte inédita, validação de oferta, novelty ou consentimento.
+
+77 testes direcionados passaram, incluindo a rejeição independente mantida, limite4 chamadas, contrato compartilhado, preservação de issues, feedback de evidence, agrupamento de avisos e separação de falha de transporte. Ensaio SQL também confirmou rollback da definição original, reaplicação e supressões preservadas. pnpm validate novamente aprovado(TypeScript,71 testes,build); ESLint dos10 arquivos e diff check aprovados.
+
+Revisão posterior desta ampliação: Produto Pass(contrato coerente e escopo); CTO Pass(mesmo fluxo/budget); IA Pass(veto factual e limites testados); Segurança Pass(sem mudança de privilégios/PII); UX Pass(incidente editorial único); CX Pass(feedback persistido e dedupe retrocompatível); Growth Pass(curadoria/fontes/ofertas intactas); PMO/QA Pass(77 regressões,SQL,lint,validate e rollback). Resultado até aqui é validação local; melhoria de taxa de aprovação não comprovada estatisticamente. Um piloto real após publicação verificará o comportamento desta edição.
