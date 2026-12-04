@@ -26,4 +26,17 @@ BEGIN
  PERFORM newsletter_record_event('optout','contact.updated','{}','contact-2',now());
  IF NOT EXISTS(SELECT 1 FROM newsletter_subscriptions WHERE id=2 AND NOT delivery_enabled AND suppressed_at IS NOT NULL) THEN RAISE EXCEPTION 'optout regressed'; END IF;
 END $$;
+\ir ../../docs/sql/newsletter/2026-12-04-contact-complaints-rollback.sql
+DO $$ BEGIN
+ UPDATE newsletter_settings SET enabled=true,last_error=NULL;
+ PERFORM newsletter_record_event('rollback-check','email.complained',ARRAY['complaint@example.invalid'],NULL,now(),'broadcast','email');
+ IF NOT EXISTS(SELECT 1 FROM newsletter_settings WHERE NOT enabled AND last_error='spam_complaint') THEN RAISE EXCEPTION 'rollback did not restore original behavior'; END IF;
+END $$;
+\ir ../../docs/sql/newsletter/2026-12-04-contact-complaints.sql
+DO $$ BEGIN
+ UPDATE newsletter_settings SET enabled=true,last_error=NULL;
+ PERFORM newsletter_record_event('forward-again','email.complained',ARRAY['complaint@example.invalid'],NULL,now(),'broadcast','email');
+ IF NOT EXISTS(SELECT 1 FROM newsletter_settings WHERE enabled AND last_error IS NULL) THEN RAISE EXCEPTION 'reapply failed'; END IF;
+ IF EXISTS(SELECT 1 FROM newsletter_subscriptions WHERE suppressed_at IS NOT NULL AND delivery_enabled) THEN RAISE EXCEPTION 'suppression lost on rollback'; END IF;
+END $$;
 ROLLBACK;
