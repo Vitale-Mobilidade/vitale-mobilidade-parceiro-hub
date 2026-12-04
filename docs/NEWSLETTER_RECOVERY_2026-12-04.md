@@ -1,5 +1,7 @@
 # Recuperação, denúncias individuais e alertas — 04/12/2026
 
+**Resultado final: GO — newsletter #23 enviada e168 entregas confirmadas,0 falhas registradas;automação ativa,16 suprimidos preservados,regra individual e alertas publicados.** Após o ajuste final,a edição passou na primeira revisão em2 chamadas reais de IA. Integrações:[PR169](https://github.com/Vitale-Mobilidade/vitale-mobilidade-parceiro-hub/pull/169),migrationoficial0027 e[PR170](https://github.com/Vitale-Mobilidade/vitale-mobilidade-parceiro-hub/pull/170). As seções seguintes preservam a cronologia e as decisões anteriores ao resultado.
+
 Pedido explícito atual: reativar a automação, criar/enviar a edição de hoje, corrigir a denúncia para suprimir somente o contato e avisar o responsável quando houver problema. Autoriza as ações produtivas necessárias a esse escopo; não autoriza ampliar audiência, repetir #22 ou enviar edições retroativas. Usar o projeto Lovable existente e o writer/reviewer/dispatcher atuais.
 
 Classificação estrutural: Supabase, IA e integração Resend. Base de código `f091e413c649e92adeef2de705539561082f6f5a`; worktree isolado `/tmp/vitale-newsletter-2026-12-04`. Estado inicial relido: enabled=false, last_error=spam_complaint, sem lease/retry; cron ativo a cada cinco minutos; nenhuma preparação/draft/campanha desde 01/12; 168 contatos elegíveis e 16 suprimidos. Denúncia recebida em 30/11 às13h18 São Paulo, contato já suprimido.
@@ -92,3 +94,42 @@ Revisão prévia do ajuste: Produto prosseguir(eliminar erro mecânico sem relax
 Ajuste implementado e validado:43 testes dos3 módulos diretamente afetados passaram, com enum literal associado ao ID correto, revisão independente mantida e fonte sem trecho utilizável bloqueada antes de qualquer chamada paga. ESLint2 arquivos,git diff --check e pnpm validate(TypeScript,71 testes,build) aprovados sobre df5b37f, incluindo os tipos regenerados pela migration. Revisão posterior:Produto Pass(mesma qualidade);CTO Pass(schema interno suportado/sem contrato público novo);IA Pass(opções reais por fonte e veto factual preservado);Segurança Pass(nenhuma permissão/PII nova);UX N/A(sem mudança de tela);CX Pass(mesmo fluxo de reparo/alerta);Growth Pass(fontes/ofertas/novidade intactos);PMO Pass(testes/budget/rollback). Aprovação real da edição ainda pendente; não alegar taxa de acerto comprovada.
 
 Aviso operacional da denúncia real de30/11 enviado pelo runtime atualizado,providerID01a24134-4f8b-7af7-8999-9caa33abc371,auditoria4866 às13h17m57UTC. O responsável apresentou captura do e-mail recebido às10h18,confirmando chegada. É notificação retrospectiva do incidente original; banco ainda tem uma denúncia,168 elegíveis e16 suprimidos. Custo terminal da etapa migration/reativação/piloto/aviso:4,0 créditos(além de IA não discriminada); o texto parcial3,2 não é o total terminal. Publicação iniciada pelo conector,deployment8d8641b1-889e-57e1-9ef7-acd7513cef04,mas o painel ainda mostrava última publicação há4dias; nenhuma confirmação de release afirmada. Novo ajuste de evidence será integrado antes da confirmação da versão final.
+
+## Candidato aprovado, publicação final e gate antes do envio
+
+PR170 integrada em744543cad4019e96557af7833f3caf639a5f9b09. Piloto manual3 com o código alterado passou NA PRIMEIRA revisão,2 chamadas reais(uma redação/uma revisão),approved=true e issues vazias. validateScheduledNewsletter passou com23 entradas históricas. Proposta exata8706fcee-84d8-4b1b-9be7-f38b144768fe,candidato original gravado sem alteração de Unicode/NBSP,fingerprintbb604e51fb69c5151a9751cca186aa8d67ea30e9f361c31cc013b795a5e6449c,assunto“#23 — Seta boa pede um dedo de memória”. Não concluir ganho estatístico a partir de um piloto; evidência concreta é primeira revisão aprovada em2 chamadas. Custo terminal desse turno2,5 créditos(não a estimativa parcial1,6),IA separada não discriminada.
+
+Conferência local do candidato exato: schema,modoagent,capa editorial,foco Bike,novelty e seleção histórica aprovados;17 páginas/imagens HTTP200,sem clicar afiliados. A divergência Mobylette foi conciliada: docs/BIKE_MODEL.md seção16 e a definição viva de get_price_tracker_catalog estabelecem oferta atual por is_current/ended_at/preço/link da mesma linha,independente da antiga flag radar_eligible. Mobylette tem is_current=true,ended_atNULL,preço5385/linkválidos e hasCurrentOffer=true no contrato público;não remover card correto nem editar elegibilidade para contornar. Z8Pro7955,V40Pro7999,StreetS8152 também confirmados.
+
+Painel de publicação exibiu achados antigos:7 críticos marcados Outdated finding(advanced check há14dias),fora do diff da newsletter; o oitavo sobre offers_group_settings diz que app não pode acessá-la. Conferência viva confirmou RLS=true e SELECT/UPDATE negados a anon/authenticated nessa tabela. Nenhuma permissão,RLS,proteção de autenticação ou finding foi alterado/ignorado permanentemente. Esses achados preexistentes não são regressão deste diff. Publicação específica das correções solicitadas confirmada no painel:Your website was updated,após Update anyway relativo aos avisos preexistentes; não considerar o primeiro pending como prova de sucesso.
+
+Gate operacional pelas8 perspectivas:Produto Pass(edição23/data/pauta);CTO Pass(lease/CAS,candidato exato e uma campanha);IA Pass(revisor independente aprovado,sem fallback);Segurança Pass(adminativo,168elegíveis/16suprimidos,sem novos privilégios);UX Pass(renderer e17URLs);CX Pass(cronativo e janela manualfinita,recibos ainda a conferir);Growth Pass(fontes inéditas e ofertascanônicas atuais);PMO Pass(testes/gates,backup de draft e ensaio PostgreSQL17 do script REAL de aplicação/rollback). GO para aplicar/prosseguir com o envio já autorizado. Script e snapshot em artifacts/newsletter-2026-12-04-{apply.sql,rollback.sql,draft-before.json} do checkout de referência. Rollback bloqueia se campanha já formada;depois de envio não repetir nem tentar desfazer.
+
+## Aplicação e transporte
+
+Candidato aplicado exatamente sob lease/CAS às10h32m17 São Paulo:revision2,modeagent legítimo,aprovação administrativa desta revisão para janela manual até11h02m17,propostaapplied,preparaçãosemerro. Não houve edição de inscrição,supressão,cron ou nova geração. O pipeline do candidato aprovado registrou início13h27m24,900 e término13h27m58,622UTC:33,722segundos,uma observação desta edição(sem garantia de latência futura).
+
+Dispatcher190161 formou campanha únicaab570f6f-635e-4bb0-a305-8c7c978200b8 com168 destinatários e0 suprimidos incluídos. Request190162 sincronizou primeiros50;190170 próximos50;cron13h35UTC levou a150;190181 concluiu168,conciliou segmento e criou um único broadcast8d82e312-83ba-4ff1-804d-e966e2b14fe3. O Resend aceitou o envio às10h38m01 São Paulo(statussubmitted). Às10h38m43 havia142 recibos de entrega e nenhuma falha registrada. Conciliação do estadosent em andamento por nova chamada do dispatcher;essa chamada apenas lê o broadcastsubmitted,não envia novamente.
+
+Smoke após publicação:/newsletter200,/api/admin/newsletter sem sessão401,POST/newsletter-worker sem assinatura403. As rotas preservam as proteções de acesso.
+
+## Fechamento confirmado
+
+Dispatcher190189 conciliou o broadcast existente,sent confirmado às10h38m42 São Paulo. Às10h39m20 foram confirmados168 eventos email.delivered para168 destinatários sincronizados,0 excluídos e nenhuma devolução,complaint ou falha dessa campanha. Uma única campanha hoje,um único broadcast;nenhuma retransmissão. enabled=true,last_errorNULL,retry_untilNULL,lease liberado;168elegíveis/16suprimidos. A denúncia antiga continua uma ocorrência e seu aviso operacional teve chegada confirmada pelo responsável.
+
+O candidato final foi mantido exatamente no snapshot congelado da campanha. O limite automático de preparação não mudou;a tentativa manual3 fica registrada como recuperação do incidente com código alterado. Nenhuma geração futura foi acionada em teste,nem #22 reenviada,nem edição retroativa criada. A próxima execução habitual usa o cron já ativo e a agenda existente.
+
+| Perspectiva | Revisão operacional final | Evidência |
+| --- | --- | --- |
+| Produto e Estratégia | Pass | Edição23 de hoje entregue,sem edições extras |
+| CTO e Arquitetura | Pass | Uma campanha/broadcast,candidato exato,CAS/lease e conciliação sent |
+| IA e Agent Engineering | Pass | Geração final aprovada na primeira revisão,2 chamadas reais;gates factuais e de fontes intactos |
+| Segurança | Pass |16 supressões preservadas,0 incluídas;autorização/admin/assinatura e grants do RPC intactos |
+| UX/UI | Pass | Renderer/schema,17URLs e banner administrativo testados;publicação confirmada |
+| CX e Operação | Pass |168 entregas,0falhas registradas;aviso recebido e incidentes editoriais deduplicados |
+| Growth e CRO | Pass | Fontes inéditas,ofertas atuais e links diretos preservados;sem ampliação de audiência |
+| PMO e QA | Pass | Testes direcionados,SQL/rollback,lint,validate71/build,smoke,recibos e custos registrados |
+
+Custo terminal total dos3 turnos Lovable:4,6+4,0+2,5=**11,1 créditos**. A prévia inicial e as chamadas do AI Gateway,assim como o transporte Resend,usam os serviços existentes e não foram discriminados monetariamente pelo conector;nenhum plano/recarga contratado. Comandos,testes e revisão local sem custo adicional. Não somar estimativas parciais dos textos dos agentes aos totais terminais.
+
+Condição final:operação restaurada e correções publicadas,sem pendência de envio desta edição. Evidência atual de primeira revisão aprovada não garante aprovação de toda edição futura;erros materiais continuam bloqueando e notificando a operação. Não reenviar esta campanha,mesmo que estatísticas de abertura/clique demorem a atualizar.
