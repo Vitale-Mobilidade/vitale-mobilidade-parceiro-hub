@@ -1,15 +1,5 @@
-import { WosiBanner } from "@/components/site/WosiBanner";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  Bike,
-  Headphones,
-  Instagram,
-  Mail,
-  MessageCircle,
-  Play,
-  Radar,
-  Youtube,
-} from "lucide-react";
+import { Bike, MessageCircle, Play, Radar } from "lucide-react";
 import type { ReactNode } from "react";
 import { externalLinkProps } from "@/lib/external-link";
 import {
@@ -18,15 +8,12 @@ import {
   serializeJsonLd,
   SITE_ORGANIZATION_ID,
 } from "@/lib/seo";
-import { SOCIAL_LINKS, YOUTUBE_CHANNEL } from "@/lib/social-links";
+import { YOUTUBE_CHANNEL } from "@/lib/social-links";
 import "./-links.css";
 
 const title = "Links da Vitale Mobilidade | Bikes elétricas";
 const description =
-  "Vídeos completos, Quiz da bike ideal, grupo de ofertas, Radar de preços e newsletter. Encontre os canais oficiais da Vitale Mobilidade.";
-// Endereço do programa confirmado pelo responsável nesta conversa.
-const spotifyUrl =
-  "https://open.spotify.com/show/4RSscwjzEskRAMNwqgA5r9?si=da3cc4fb33ce4e44";
+  "Radar de preços, Quiz da bike ideal, grupo de ofertas no WhatsApp e vídeos completos no YouTube. Acesse os links da Vitale Mobilidade.";
 
 export const Route = createFileRoute("/links")({
   head: () => ({
@@ -77,9 +64,6 @@ function LinkContent({
 }
 
 function BioLinksPage() {
-  const instagramUrl =
-    SOCIAL_LINKS.find((link) => link.label === "Instagram")?.url ??
-    "https://www.instagram.com/vitalemobilidade/";
   return (
     <div className="bio-page">
       <div className="bio-backdrop" aria-hidden="true">
@@ -105,18 +89,13 @@ function BioLinksPage() {
         </header>
         <main className="bio-main">
           <nav className="bio-actions" aria-label="Explore a Vitale">
-            <a
-              href={YOUTUBE_CHANNEL}
-              data-bio-choice="youtube_video"
-              {...externalLinkProps(YOUTUBE_CHANNEL)}
-              className="bio-link"
-            >
+            <Link to="/radar" data-bio-choice="radar" className="bio-link">
               <LinkContent
-                icon={<Play />}
-                title="Vídeos completos no YouTube"
-                subtitle="Testes, comparativos e bikes na prática"
+                icon={<Radar />}
+                title="Radar de Preços"
+                subtitle="Compare preços e consulte o histórico das bikes"
               />
-            </a>
+            </Link>
             <Link to="/quiz" data-bio-choice="quiz" className="bio-link">
               <LinkContent
                 icon={<Bike />}
@@ -136,58 +115,20 @@ function BioLinksPage() {
                 subtitle="Acompanhe as ofertas selecionadas pela Vitale"
               />
             </Link>
-            <Link to="/radar" data-bio-choice="radar" className="bio-link">
-              <LinkContent
-                icon={<Radar />}
-                title="Radar de Preços"
-                subtitle="Compare preços e consulte o histórico das bikes"
-              />
-            </Link>
-            <Link
-              to="/newsletter"
-              data-bio-choice="newsletter"
+            <a
+              href={YOUTUBE_CHANNEL}
+              data-bio-choice="youtube_video"
+              {...externalLinkProps(YOUTUBE_CHANNEL)}
               className="bio-link"
             >
               <LinkContent
-                icon={<Mail />}
-                title="Cadastre-se na newsletter"
-                subtitle="Conteúdos e destaques da Vitale no seu e-mail"
+                icon={<Play />}
+                title="Vídeos completos no YouTube"
+                subtitle="Testes, comparativos e bikes na prática"
               />
-            </Link>
+            </a>
           </nav>
-          <section className="bio-social" aria-labelledby="bio-social-heading">
-            <h2 id="bio-social-heading">A Vitale também está aqui</h2>
-            <div className="bio-social-links">
-              <a
-                href={YOUTUBE_CHANNEL}
-                data-bio-choice="youtube_channel"
-                {...externalLinkProps(YOUTUBE_CHANNEL)}
-              >
-                <Youtube aria-hidden="true" />
-                <span>Canal do YouTube</span>
-              </a>
-              <a
-                href={instagramUrl}
-                data-bio-choice="instagram"
-                {...externalLinkProps(instagramUrl)}
-              >
-                <Instagram aria-hidden="true" />
-                <span>Instagram</span>
-              </a>
-              <a
-                href={spotifyUrl}
-                data-bio-choice="spotify"
-                {...externalLinkProps(spotifyUrl)}
-              >
-                <Headphones aria-hidden="true" />
-                <span>Spotify</span>
-              </a>
-            </div>
-          </section>
         </main>
-        <div className="responsive-container py-8">
-          <WosiBanner />
-        </div>
         <footer className="bio-footer">
           <Link to="/">Conheça o site da Vitale</Link>
           <span aria-hidden="true">·</span>
