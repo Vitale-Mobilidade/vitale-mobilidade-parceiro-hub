@@ -12,7 +12,7 @@ export const displayNameSchema = z
     ),
   );
 export const commentBodySchema = z.string().trim().min(3).max(2000);
-export const passwordSchema = z.string().min(12).max(128);
+export { passwordSchema } from "./member-password-policy";
 export const memberProfileSchema = z.object({
   displayName: displayNameSchema,
   suspended: z.boolean(),
@@ -125,6 +125,8 @@ export function memberError(error: unknown): string {
       ? String(error.message)
       : "";
   const messages: Record<string, string> = {
+    temporary_password_required:
+      "Defina sua senha pessoal na Minha conta antes de continuar.",
     identity_verification_required:
       "Valide seu e-mail e celular na Minha conta para participar.",
     identity_invalid_code:
