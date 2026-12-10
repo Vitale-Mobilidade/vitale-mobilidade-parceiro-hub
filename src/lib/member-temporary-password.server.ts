@@ -72,7 +72,7 @@ export async function issueMemberTemporaryPassword(
       generated.data?.user?.id !== parsed.userId ||
       generated.data?.properties?.verification_type !== "recovery" ||
       typeof hash !== "string" ||
-      !/^[a-f0-9]{64}$/.test(hash)
+      !/^(?:[a-f0-9]{56}|[a-f0-9]{64})$/.test(hash)
     )
       throw new Error("credential_generation_failed");
     const password = randomBytes(32).toString("base64url");
