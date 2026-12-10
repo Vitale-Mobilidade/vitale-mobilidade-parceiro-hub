@@ -35,13 +35,13 @@ CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,invited_at timestamptz,la
 CREATE TABLE auth.sessions(id uuid PRIMARY KEY,user_id uuid REFERENCES auth.users(id),created_at timestamptz DEFAULT now());
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 GRANT USAGE ON SCHEMA auth TO anon,authenticated,service_role;
-CREATE TABLE public.editorial_admin_memberships(user_id uuid,role text,active boolean);
-CREATE TABLE public.member_profiles(user_id uuid,community_joined_at timestamptz,suspended boolean DEFAULT false);
+CREATE TABLE public.editorial_admin_memberships(user_id uuid PRIMARY KEY,role text,active boolean);
+CREATE TABLE public.member_profiles(user_id uuid PRIMARY KEY,community_joined_at timestamptz,suspended boolean DEFAULT false);
 CREATE TABLE public.member_bike_listings(user_id uuid);
 CREATE TABLE public.media_fixture(path text); INSERT INTO public.media_fixture VALUES('private');
 ALTER TABLE public.media_fixture ENABLE ROW LEVEL SECURITY;GRANT SELECT ON public.media_fixture TO authenticated;
 """)
-  sql(f"INSERT INTO auth.users(id,email,invited_at) VALUES('{actor}','admin@example.invalid',now()),('{target}','invited@example.invalid',now()),('{normal}','normal@example.invalid',now());INSERT INTO public.editorial_admin_memberships VALUES('{actor}','admin',true);")
+  sql(f"INSERT INTO auth.users(id,email,invited_at) VALUES('{actor}','admin@example.invalid',now()),('{target}','invited@example.invalid',now()),('{normal}','normal@example.invalid',now());INSERT INTO public.editorial_admin_memberships VALUES('{actor}','admin',true);INSERT INTO public.member_profiles(user_id) VALUES('{target}');")
   for name in ['member_community_account','member_community','member_classifieds','member_identity']:
    sql(f"CREATE FUNCTION public.{name}(p_action text DEFAULT 'profile',p_payload jsonb DEFAULT '{{}}') RETURNS jsonb LANGUAGE sql SECURITY DEFINER AS $$ SELECT jsonb_build_object('legacy',true) $$;REVOKE ALL ON FUNCTION public.{name}(text,jsonb) FROM PUBLIC;GRANT EXECUTE ON FUNCTION public.{name}(text,jsonb) TO authenticated,service_role;")
   sql("GRANT EXECUTE ON FUNCTION public.member_community(text,jsonb) TO anon;")
