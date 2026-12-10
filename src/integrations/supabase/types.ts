@@ -2879,6 +2879,58 @@ export type Database = {
         }
         Relationships: []
       }
+      member_temporary_access: {
+        Row: {
+          change_token: string | null
+          completed_at: string | null
+          created_at: string
+          created_by: string
+          password_digest: string | null
+          request_id: string
+          state: string
+          token_digest: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          change_token?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by: string
+          password_digest?: string | null
+          request_id: string
+          state: string
+          token_digest?: string | null
+          user_id: string
+        }
+        Update: {
+          change_token?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string
+          password_digest?: string | null
+          request_id?: string
+          state?: string
+          token_digest?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "member_temporary_access_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "editorial_admin_memberships"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "member_temporary_access_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "member_profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       newsletter_campaigns: {
         Row: {
           created_at: string
@@ -5036,6 +5088,10 @@ export type Database = {
         }
         Returns: Json
       }
+      member_assert_permanent_password: {
+        Args: { p_actor: string }
+        Returns: undefined
+      }
       member_available_periods: {
         Args: { p_actor: string; p_target: string }
         Returns: Json
@@ -5284,6 +5340,10 @@ export type Database = {
         Args: { p_action?: string; p_payload?: Json }
         Returns: Json
       }
+      member_classifieds_before_temporary_access: {
+        Args: { p_action?: string; p_payload?: Json }
+        Returns: Json
+      }
       member_classifieds_can_draft: {
         Args: { p_actor: string }
         Returns: boolean
@@ -5298,13 +5358,29 @@ export type Database = {
         Args: { p_action?: string; p_payload?: Json }
         Returns: Json
       }
+      member_community_account_before_temporary_access: {
+        Args: { p_action?: string; p_payload?: Json }
+        Returns: Json
+      }
+      member_community_before_temporary_access: {
+        Args: { p_action: string; p_payload?: Json }
+        Returns: Json
+      }
       member_courtesy_entitled: { Args: { p_id: string }; Returns: boolean }
       member_courtesy_periods: {
         Args: { p_actor: string; p_target: string }
         Returns: Json
       }
       member_google_email: { Args: Record<PropertyKey, never>; Returns: Json }
+      member_google_email_before_temporary_access: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       member_identity: {
+        Args: { p_action?: string; p_payload?: Json }
+        Returns: Json
+      }
+      member_identity_before_temporary_access: {
         Args: { p_action?: string; p_payload?: Json }
         Returns: Json
       }
@@ -5425,7 +5501,15 @@ export type Database = {
         Args: { p_action: string; p_bike_id?: string; p_saved?: boolean }
         Returns: Json
       }
+      member_radar_favorites_before_temporary_access: {
+        Args: { p_action: string; p_bike_id?: string; p_saved?: boolean }
+        Returns: Json
+      }
       member_referrals: { Args: Record<PropertyKey, never>; Returns: Json }
+      member_referrals_before_temporary_access: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       member_reporting_period: {
         Args: {
           p_end?: string
@@ -5434,6 +5518,14 @@ export type Database = {
           p_start?: string
         }
         Returns: Json
+      }
+      member_temporary_access_manage: {
+        Args: { p_action: string; p_actor: string; p_payload?: Json }
+        Returns: Json
+      }
+      member_temporary_access_session: {
+        Args: { p_actor: string; p_session: string }
+        Returns: boolean
       }
       newsletter_acquire: { Args: Record<PropertyKey, never>; Returns: string }
       newsletter_authorize: {

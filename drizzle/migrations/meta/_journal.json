@@ -197,6 +197,13 @@
       "when": 1796390159656,
       "tag": "0027_newsletter_contact_complaint_suppression",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796917490694,
+      "tag": "0028_member_temporary_access",
+      "breakpoints": true
     }
   ]
 }
