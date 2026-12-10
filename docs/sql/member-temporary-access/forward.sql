@@ -1,9 +1,9 @@
--- Staged, NOT applied. Back up the seven current RPC definitions/grants first.
+-- Staged, NOT applied. Back up the eight current function definitions/grants first.
 BEGIN;
 CREATE TABLE public.member_temporary_access (
- user_id uuid PRIMARY KEY REFERENCES auth.users(id),
+ user_id uuid PRIMARY KEY REFERENCES public.member_profiles(user_id),
  request_id uuid NOT NULL UNIQUE,
- created_by uuid NOT NULL REFERENCES auth.users(id),
+ created_by uuid NOT NULL REFERENCES public.editorial_admin_memberships(user_id),
  token_digest text CHECK(token_digest ~ '^[a-f0-9]{64}$'),
  password_digest text CHECK(password_digest ~ '^[a-f0-9]{64}$'),
  state text NOT NULL CHECK(state IN ('issuing','required','changing','complete','uncertain')),
@@ -41,6 +41,7 @@ BEGIN
   IF u.id IS NULL OR u.email IS DISTINCT FROM p_payload->>'email' OR u.invited_at IS NULL OR u.last_sign_in_at IS NOT NULL
    OR COALESCE(u.is_anonymous,false) OR COALESCE(u.encrypted_password,'')<>'' OR u.deleted_at IS NOT NULL
    OR EXISTS(SELECT 1 FROM public.editorial_admin_memberships WHERE user_id=target)
+   OR NOT EXISTS(SELECT 1 FROM public.member_profiles WHERE user_id=target)
    OR EXISTS(SELECT 1 FROM public.member_profiles WHERE user_id=target AND (community_joined_at IS NOT NULL OR suspended))
    OR EXISTS(SELECT 1 FROM public.member_bike_listings WHERE user_id=target)
    OR EXISTS(SELECT 1 FROM auth.sessions WHERE user_id=target)
