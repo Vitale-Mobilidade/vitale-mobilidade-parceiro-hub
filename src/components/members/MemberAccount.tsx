@@ -1,4 +1,6 @@
 import { LoaderCircle } from "lucide-react";
+import { tryMemberTemporaryLogin } from "@/lib/member-temporary-login";
+import { MemberPasswordGate } from "./MemberPasswordGate";
 import { startGoogleMemberSignIn } from "@/lib/member-google-auth";
 import { memberGoogleAuthEnabled } from "@/lib/member-accounts-feature";
 import { memberPhone } from "@/lib/member-identity";
@@ -64,6 +66,14 @@ const ReferralPanel = lazy(() =>
 
 type Props = { returnTo: string; initialMode: string; invitationCode?: string };
 export function MemberAccount(props: Props) {
+  return (
+    <MemberPasswordGate>
+      <CommunityAccountContent {...props} />
+    </MemberPasswordGate>
+  );
+}
+
+function CommunityAccountContent(props: Props) {
   const [available, setAvailable] = useState<boolean | null>(null);
   useEffect(() => {
     if (!newsletterReferralsEnabled || !props.invitationCode) return;
@@ -373,7 +383,7 @@ function AccountWorkspace({ returnTo, initialMode, invitationCode }: Props) {
           email: email.trim(),
           password,
         });
-        if (error) {
+        if (error && !(await tryMemberTemporaryLogin(email.trim(), password))) {
           setError(
             "Não foi possível entrar. Confira seu e-mail e senha ou use a recuperação de acesso.",
           );

@@ -73,6 +73,8 @@ import { Route as ApiAdminInstagramRouteImport } from './routes/api/admin/instag
 import { Route as ApiAdminNewsletterRouteImport } from './routes/api/admin/newsletter'
 import { Route as ApiAdminRadarAlertsRouteImport } from './routes/api/admin/radar-alerts'
 import { Route as ApiMemberListingBillingRouteImport } from './routes/api/member/listing-billing'
+import { Route as ApiMemberTemporaryLoginRouteImport } from './routes/api/member/temporary-login'
+import { Route as ApiMemberTemporaryPasswordRouteImport } from './routes/api/member/temporary-password'
 import { Route as ApiPublicAsaasWebhookRouteImport } from './routes/api/public/asaas-webhook'
 import { Route as ApiPublicBikeImageRouteImport } from './routes/api/public/bike-image'
 import { Route as ApiPublicClassifiedsBillingWorkerRouteImport } from './routes/api/public/classifieds-billing-worker'
@@ -418,6 +420,17 @@ const ApiMemberListingBillingRoute = ApiMemberListingBillingRouteImport.update({
   path: '/api/member/listing-billing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMemberTemporaryLoginRoute = ApiMemberTemporaryLoginRouteImport.update({
+  id: '/api/member/temporary-login',
+  path: '/api/member/temporary-login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMemberTemporaryPasswordRoute =
+  ApiMemberTemporaryPasswordRouteImport.update({
+    id: '/api/member/temporary-password',
+    path: '/api/member/temporary-password',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicAsaasWebhookRoute = ApiPublicAsaasWebhookRouteImport.update({
   id: '/api/public/asaas-webhook',
   path: '/api/public/asaas-webhook',
@@ -572,6 +585,8 @@ export interface FileRoutesByFullPath {
   '/api/admin/newsletter': typeof ApiAdminNewsletterRoute
   '/api/admin/radar-alerts': typeof ApiAdminRadarAlertsRoute
   '/api/member/listing-billing': typeof ApiMemberListingBillingRoute
+  '/api/member/temporary-login': typeof ApiMemberTemporaryLoginRoute
+  '/api/member/temporary-password': typeof ApiMemberTemporaryPasswordRoute
   '/api/public/asaas-webhook': typeof ApiPublicAsaasWebhookRoute
   '/api/public/bike-image': typeof ApiPublicBikeImageRoute
   '/api/public/classifieds-billing-worker': typeof ApiPublicClassifiedsBillingWorkerRoute
@@ -654,6 +669,8 @@ export interface FileRoutesByTo {
   '/api/admin/newsletter': typeof ApiAdminNewsletterRoute
   '/api/admin/radar-alerts': typeof ApiAdminRadarAlertsRoute
   '/api/member/listing-billing': typeof ApiMemberListingBillingRoute
+  '/api/member/temporary-login': typeof ApiMemberTemporaryLoginRoute
+  '/api/member/temporary-password': typeof ApiMemberTemporaryPasswordRoute
   '/api/public/asaas-webhook': typeof ApiPublicAsaasWebhookRoute
   '/api/public/bike-image': typeof ApiPublicBikeImageRoute
   '/api/public/classifieds-billing-worker': typeof ApiPublicClassifiedsBillingWorkerRoute
@@ -737,6 +754,8 @@ export interface FileRoutesById {
   '/api/admin/newsletter': typeof ApiAdminNewsletterRoute
   '/api/admin/radar-alerts': typeof ApiAdminRadarAlertsRoute
   '/api/member/listing-billing': typeof ApiMemberListingBillingRoute
+  '/api/member/temporary-login': typeof ApiMemberTemporaryLoginRoute
+  '/api/member/temporary-password': typeof ApiMemberTemporaryPasswordRoute
   '/api/public/asaas-webhook': typeof ApiPublicAsaasWebhookRoute
   '/api/public/bike-image': typeof ApiPublicBikeImageRoute
   '/api/public/classifieds-billing-worker': typeof ApiPublicClassifiedsBillingWorkerRoute
@@ -821,6 +840,8 @@ export interface FileRouteTypes {
     | '/api/admin/newsletter'
     | '/api/admin/radar-alerts'
     | '/api/member/listing-billing'
+    | '/api/member/temporary-login'
+    | '/api/member/temporary-password'
     | '/api/public/asaas-webhook'
     | '/api/public/bike-image'
     | '/api/public/classifieds-billing-worker'
@@ -903,6 +924,8 @@ export interface FileRouteTypes {
     | '/api/admin/newsletter'
     | '/api/admin/radar-alerts'
     | '/api/member/listing-billing'
+    | '/api/member/temporary-login'
+    | '/api/member/temporary-password'
     | '/api/public/asaas-webhook'
     | '/api/public/bike-image'
     | '/api/public/classifieds-billing-worker'
@@ -985,6 +1008,8 @@ export interface FileRouteTypes {
     | '/api/admin/newsletter'
     | '/api/admin/radar-alerts'
     | '/api/member/listing-billing'
+    | '/api/member/temporary-login'
+    | '/api/member/temporary-password'
     | '/api/public/asaas-webhook'
     | '/api/public/bike-image'
     | '/api/public/classifieds-billing-worker'
@@ -1068,6 +1093,8 @@ export interface RootRouteChildren {
   ApiAdminNewsletterRoute: typeof ApiAdminNewsletterRoute
   ApiAdminRadarAlertsRoute: typeof ApiAdminRadarAlertsRoute
   ApiMemberListingBillingRoute: typeof ApiMemberListingBillingRoute
+  ApiMemberTemporaryLoginRoute: typeof ApiMemberTemporaryLoginRoute
+  ApiMemberTemporaryPasswordRoute: typeof ApiMemberTemporaryPasswordRoute
   ApiPublicAsaasWebhookRoute: typeof ApiPublicAsaasWebhookRoute
   ApiPublicBikeImageRoute: typeof ApiPublicBikeImageRoute
   ApiPublicClassifiedsBillingWorkerRoute: typeof ApiPublicClassifiedsBillingWorkerRoute
@@ -1533,6 +1560,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMemberListingBillingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/member/temporary-login': {
+      id: '/api/member/temporary-login'
+      path: '/api/member/temporary-login'
+      fullPath: '/api/member/temporary-login'
+      preLoaderRoute: typeof ApiMemberTemporaryLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/member/temporary-password': {
+      id: '/api/member/temporary-password'
+      path: '/api/member/temporary-password'
+      fullPath: '/api/member/temporary-password'
+      preLoaderRoute: typeof ApiMemberTemporaryPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/asaas-webhook': {
       id: '/api/public/asaas-webhook'
       path: '/api/public/asaas-webhook'
@@ -1741,6 +1782,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminNewsletterRoute: ApiAdminNewsletterRoute,
   ApiAdminRadarAlertsRoute: ApiAdminRadarAlertsRoute,
   ApiMemberListingBillingRoute: ApiMemberListingBillingRoute,
+  ApiMemberTemporaryLoginRoute: ApiMemberTemporaryLoginRoute,
+  ApiMemberTemporaryPasswordRoute: ApiMemberTemporaryPasswordRoute,
   ApiPublicAsaasWebhookRoute: ApiPublicAsaasWebhookRoute,
   ApiPublicBikeImageRoute: ApiPublicBikeImageRoute,
   ApiPublicClassifiedsBillingWorkerRoute:

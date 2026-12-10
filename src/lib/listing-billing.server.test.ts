@@ -5,11 +5,15 @@ const state = vi.hoisted(() => ({
   from: vi.fn(),
   rpc: vi.fn(),
   getUser: vi.fn(),
+  accessSession: vi.fn(),
 }));
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({
     from: state.from,
-    rpc: state.rpc,
+    rpc: (name: string, ...args: unknown[]) =>
+      name === "member_temporary_access_session"
+        ? state.accessSession(...args)
+        : state.rpc(name, ...args),
     auth: { getUser: state.getUser },
   }),
 }));
@@ -99,6 +103,7 @@ function webhook(body: unknown, token = "t".repeat(64)) {
 beforeEach(() => {
   vi.clearAllMocks();
   writes.length = 0;
+  state.accessSession.mockResolvedValue({ data: true, error: null });
   process.env.SUPABASE_URL = "http://127.0.0.1:54321";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "test-key";
   process.env.ASAAS_WEBHOOK_TOKEN = "t".repeat(64);
@@ -219,6 +224,13 @@ describe("anonymous hosted checkout", () => {
           : [hosted],
       ),
     );
+  });
+  it("blocks temporary and revoked sessions before reading billing data", async () => {
+    state.accessSession.mockResolvedValue({ data: false, error: null });
+    const response = await memberListingBilling(request());
+    expect(response.status).toBe(403);
+    expect(state.from).not.toHaveBeenCalled();
+    expect(state.rpc).not.toHaveBeenCalled();
   });
   it("reuses the same order on a double click without creating a new checkout", async () => {
     state.rpc.mockResolvedValue({

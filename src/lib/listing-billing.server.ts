@@ -5,6 +5,7 @@ import {
 } from "./classifieds-price";
 import { CHECKOUT_WINDOW_MINUTES, CHECKOUT_WINDOW_MS } from "./checkout-window";
 import { createClient } from "@supabase/supabase-js";
+import { memberAccessSessionAllowed } from "./member-access-session.server";
 import { timingSafeEqual } from "node:crypto";
 import { deliverMemberOperationAlerts } from "./member-operation-alerts.server";
 import { z } from "zod";
@@ -130,6 +131,8 @@ export async function memberListingBilling(request: Request) {
     if (authError || !auth.user || auth.user.is_anonymous)
       return result({ error: "unauthorized" }, 401);
     const user = auth.user;
+    if (!(await memberAccessSessionAllowed(db, user.id, token)))
+      return result({ error: "temporary_password_required" }, 403);
     const { data: listing, error: listingError } = await db
       .from("member_bike_listings")
       .select("id,title,user_id,status")
