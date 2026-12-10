@@ -30,7 +30,7 @@ function harness(
     data: {
       user: { id: userId },
       properties: {
-        hashed_token: "c".repeat(64),
+        hashed_token: "c".repeat(56),
         verification_type: "recovery",
       },
     },
@@ -59,7 +59,7 @@ function harness(
       args: any,
     ): Promise<{ data: any; error: { message: string } | null }> => {
       if (args.p_action === "resolve")
-        return { data: { userId, tokenHash: "c".repeat(64) }, error: null };
+        return { data: { userId, tokenHash: "c".repeat(56) }, error: null };
       if (_name === "member_temporary_access_session")
         return { data: true, error: null };
       const action = args.p_action;
@@ -290,7 +290,7 @@ it("exchanges only the exact temporary credential for the existing Auth session,
   });
   expect(h.verifyOtp).toHaveBeenCalledWith({
     type: "recovery",
-    token_hash: "c".repeat(64),
+    token_hash: "c".repeat(56),
   });
   expect(h.updateUserById).not.toHaveBeenCalled();
   expect(h.generateLink).not.toHaveBeenCalled();
