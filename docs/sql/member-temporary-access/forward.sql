@@ -131,7 +131,7 @@ DECLARE source text; lang text;
 BEGIN
  SELECT p.prosrc,l.lanname INTO source,lang FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid='public.member_media_access(text,text)'::regprocedure;
  IF lang<>'sql' THEN RAISE EXCEPTION 'media_contract_changed_review_required'; END IF;
- EXECUTE format('CREATE OR REPLACE FUNCTION public.member_media_access(p_path text,p_operation text) RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='''' AS $guard$ BEGIN IF auth.uid() IS NOT NULL THEN PERFORM public.member_assert_permanent_password(auth.uid()); END IF; RETURN (%s); END $guard$',rtrim(btrim(source),';'));
+ EXECUTE format('CREATE OR REPLACE FUNCTION public.member_media_access(p_path text,p_operation text) RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='''' AS $guard$ BEGIN IF auth.uid() IS NOT NULL THEN PERFORM public.member_assert_permanent_password(auth.uid()); END IF; RETURN (%s); END $guard$',regexp_replace(source,'[;[:space:]]+$','','g'));
 END $$;
 NOTIFY pgrst,'reload schema';
 COMMIT;
