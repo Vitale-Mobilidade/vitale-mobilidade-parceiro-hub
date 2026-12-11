@@ -260,6 +260,34 @@ it("fails closed when the durable attempt cannot be recorded before generation",
   expect(writer.mock.calls[0][5]).toBe("fallback");
 });
 
+it("charges an invalid initial output even when its internal repair receives 402 before any draft event", async () => {
+  const f = newsletterTestDb();
+  writer.mockImplementation(async (...args: any[]) => {
+    if (args[5] === "fallback") return simple;
+    args[4]({
+      stage: "error",
+      attempt: 0,
+      code: "newsletter_writer_invalid_output",
+    });
+    args[4]({
+      stage: "error",
+      attempt: 1,
+      code: "newsletter_writer_budget_limit",
+      gateway: { status: 402 },
+    });
+    throw new Error("newsletter_writer_budget_limit");
+  });
+  await run(f.db);
+  await run(f.db, new Date(now.getTime() + 31 * 60_000));
+  await run(f.db, new Date(now.getTime() + 62 * 60_000));
+  expect(writer).toHaveBeenCalledTimes(3);
+  const runs = f.tables.editorial_audit_logs.filter(
+    (r: any) => r.action === "newsletter_preparation_attempt",
+  );
+  expect(runs.map((r: any) => r.detail.outcome)).toEqual(["failed", "failed"]);
+  expect(runs.every((r: any) => r.detail.errorAttempt === 1)).toBe(true);
+});
+
 it("charges an interrupted start and leaves edited or approved drafts untouched", async () => {
   const f = newsletterTestDb({
     newsletter_drafts: [
