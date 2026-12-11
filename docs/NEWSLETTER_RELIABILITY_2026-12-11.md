@@ -59,3 +59,40 @@ Replay local de curadoria com snapshots produtivos resolveu110 fontes histórica
 GO para integrar/publicar somente o corretivo no escopo explicitamente autorizado. Isso não declara o incidente operacional concluído. Rollback de código: reverter o commit desta correção para a base dd2849c; registros de auditoria podem permanecer sem alterar elegibilidade. Próximo passo: uma execução limitada no runtime corrigido e recuperação da edição de hoje, com backup/CAS e conciliação de uma campanha.
 
 Ensaio PostgreSQL17 local aprovado antes de produção: início interrompido conta no orçamento, recusa inicial confirmada não o consome, reinício conserva dois usos, CAS antigo não sobrescreve revisão nova, snapshot restaura conteúdo/hash removendo aprovação e campanha formada impede rollback. Usou cópia do draft produtivo sem contatos em transação revertida; nenhuma escrita no banco remoto. Evidência local em artifacts/newsletter-2026-12-11-pg-rehearsal.sql. O ensaio é escopado a essas transições, sem alegar restauração integral do banco.
+
+## Publicação e candidato de hoje
+
+[PR178](https://github.com/Vitale-Mobilidade/vitale-mobilidade-parceiro-hub/pull/178) integrada em9df1b48ad903a6a2161e31d2be9713e270c010d0. Deploy01182fe0-fadc-5826-ac73-8fdddd363728 confirmado na UI Lovable como “Your website was updated”. A verificação Vercel já falhava na base dd2849c, e não foi tratada como prova do ambiente Lovable; nenhuma configuração desse hosting foi alterada.
+
+O fluxo corrigido foi exercitado com duas execuções limitadas: a segunda retomou o checkpoint e recebeu aprovação real do revisor, issues=[]. O script auxiliar do operador chamou renderNewsletter em vez de renderResendNewsletter depois da aprovação e perdeu o content em memória; não foi um erro da newsletter em produção. Reconstrução determinística posterior usou o último draft aprovado, exigindo hash exato das fontes93ff7d784c52000b6f2c32f6a1b7efefd38e2c777342876564cce3280c7bc4f1 e a revisão real correspondente. Nenhuma nova aprovação foi fabricada; fetch bloqueou IA e registrou0 chamadas no replay. Content final recuperado com hash b302b38e006b79a6d08dc5e8eedd4fd67682aa281a5c4c43c4ad59d3e58028bb; a formatação de moeda NBSP foi preservada na transferência e o hash exato conferido.
+
+Assunto: “#25 — Bike elétrica na chuva: a rota pode continuar”. Três artigos/dois vídeos inéditos entre110 fontes enviadas; D50Cross em destaque; quedas Y6R$6.110, F6ProSR$5.599 e CoswheelGT20R$13.782, bases e percentuais conferidos pelo seletor real.17 URLs públicas/imagens HTTP200, schema/abertura/validatorScheduled/renderer reais aprovados em replay local e prévia visual inspecionada. Sem chamada sazonal vencida. Audiência relida197 elegíveis,16 suprimidos,13 desabilitados; nenhuma campanha pendente.
+
+Ensaio adicional do SCRIPT EXATO de aplicação e rollback em PostgreSQL17 aprovado: aplicação única, rejeição de CAS repetido, restauração exata do snapshot com bloqueio e recusa de rollback após campanha. O snapshot permanece em artifacts/newsletter-2026-12-11-before.json; aplicação e rollback separados. A aplicação não reseta attempts legados, não altera assinaturas e abre somente30 minutos para o envio já pedido.
+
+| Perspectiva | Gate operacional | Evidência |
+| --- | --- | --- |
+| Produto | Pass para enviar |#25 atual, assunto aprovado e conteúdo completo |
+| CTO | Pass para aplicar | SHA publicado, montagem real e CAS/lease ensaiados no script exato |
+| IA | Pass | Aprovação independente real, hash de fontes e candidato exatos;0 IA na reconstrução |
+| Segurança | Pass | Admin ativo único, audiência habitual, supressões preservadas; nenhuma PII em artefatos |
+| UX/UI | Pass | Prévia renderizada e inspecionada; imagens e17 URLs disponíveis |
+| CX/Operação | Pass para iniciar | Uma edição e janela finita; recibos devem ser conciliados antes de concluir |
+| Growth/CRO | Pass | Cinco fontes inéditas, oferta real e queda conferida; clique afiliado direto preservado |
+| PMO/QA | Pass para aplicar |96 testes, validate, replay real e ensaio de aplicação/rollback; uma campanha requerida |
+
+Decisão: GO para aplicar candidato exato e iniciar dispatcher existente, conforme pedido atual. Custos Lovable reportados até o candidato:1,2+0,5+3,4+4,4=9,5 créditos, além de IA/Resend no uso habitual sem valor monetário discriminado. Não houve compra, recarga ou contratação. Estado operacional ainda em andamento; não declarar entrega antes dos recibos.
+
+## Complemento de continuidade — indisponibilidade antes do primeiro draft
+
+Revisão adicional prévia, estrutural e escopada: no contrato existente, a IA só é chamada depois de persistir o primeiro draft de contingência. Se as fontes ficam indisponíveis antes disso, attempts pode chegar a3 sem qualquer chamada ao modelo. Tratar esse contador legado como gasto editorial bloquearia a recuperação quando os dados voltassem. Produto recomenda preservar a entrega; CTO recomenda reconhecer somente o estado sem draft/sem ledger como sem uso anterior de IA; IA mantém dois usos editoriais e ledger de início; Segurança mantém fail-closed para starts existentes, aprovação e contatos; UX não muda; CX exige retomada depois de fonte voltar; Growth preserva arquivo e ofertas; PMO exige caso de regressão e validate antes de integrar. Sem conflito material: alterar somente baseline legado quando não existe draft nem ledger; todo início persistido continua contado. Rollback: reverter a linha adicional. Não muda envio em andamento, schema, quota financeira ou conteúdo.
+
+Revisão posterior do complemento: regressão reproduziu o bloqueio antes da mudança e passou depois;48 testes diretamente afetados, ESLint e pnpm validate(71/TypeScript/build) aprovados. Produto Pass(retomada sem degradação), CTO Pass(contagem conservadora para qualquer ledger/start existente), IA Pass(nenhuma chamada sem reserva), Segurança Pass(aprovação/contatos intactos), UX N/A(sem interface), CX Pass(fonte volta e geração retoma), Growth N/A(sem mudança adicional na seleção) e PMO Pass(caso reproduzido, testes e rollback). GO para integrar; publicação somente depois de concluir a campanha em andamento e confirmar lease livre.
+
+## Envio e recibos confirmados
+
+Aplicação transacional concluída às13h18m24 São Paulo: CAS confirmou snapshot exato, revisão2 agent aprovada, fingerprint891eb1ca31b08bbc7eaf6652f2e0c38d46ca377da1c453acb75e67f4f8b35e4a e janela até13h48. Leitura posterior confirmou igualdade JSONB exata com o candidato e enabled=true. Dispatcher225044 formou uma campanha única ea29e398-e700-454e-af9b-5e33c8f03e5f,197 destinatários e0 inelegíveis/suprimidos incluídos. Ticks assinados e cron sincronizaram a audiência em lotes, com acompanhamento dos recibos HTTP; nenhuma submissão incerta foi repetida.
+
+Resend aceitou broadcast a3057500-6d61-4367-a9a8-5c6450f6f333 às13h24m53. Tick225072 conciliou o mesmo ID; campanha sent às13h25m33. Leitura de13h26m31 confirmou197 eventos email.delivered para197 mensagens distintas e nenhuma falha/devolução/denúncia registrada. Automação enabled=true,last_error=null,retry_until=null,lease livre. Cron vitale-newsletter ativo a cada5 minutos. Próxima edição habitual14/12 às06h30 São Paulo, com preparação13/12 às06h30; isso é calendário do fluxo existente, não alegação de futuro envio já realizado.
+
+Revisão operacional final: Produto Pass(edição25 entregue), CTO Pass(uma campanha/um broadcast e estado reconciliado), IA Pass(candidato aprovado e hashes exatos), Segurança Pass(197 elegíveis e0 suprimidos incluídos), UX Pass(prévia/17URLs), CX Pass(197recibos e automação ativa), Growth Pass(fontes inéditas e ofertas vigentes), PMO Pass(testes/validate/rehearsal/backup/recibos). Incidente de hoje concluído; publicação do complemento de dados será confirmada separadamente. Depois da campanha formada, o rollback de draft não pode ser executado; não há autorização nem motivo para reenvio.
