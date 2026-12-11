@@ -800,7 +800,7 @@ it("redacts secrets and URLs echoed in gateway errors before persisting diagnost
     new Response(
       JSON.stringify({
         message:
-          "Rejected Bearer must-not-appear and https://example.invalid/?signed=must-not-appear",
+          "Rejected Bearer must-not-appear and https://example.invalid/?signed=must-not-appear for private@example.invalid",
       }),
       { status: 429 },
     ),
@@ -813,4 +813,94 @@ it("redacts secrets and URLs echoed in gateway errors before persisting diagnost
   expect(saved).not.toContain("must-not-appear");
   expect(saved).toContain("[redacted]");
   expect(saved).toContain("[url]");
+  expect(saved).not.toContain("private@example.invalid");
+  expect(saved).toContain("[email]");
+});
+
+it("resumes the last rejected candidate across worker restarts and preserves unflagged sections", async () => {
+  vi.stubEnv("LOVABLE_API_KEY", "mock-key");
+  const sources = [0, 1, 2, 3].map((i) => ({ ...source, id: `source-${i}` }));
+  const body = {
+    ...draft,
+    sections: sources.map((s) => ({
+      ...draft.sections[0],
+      id: s.id,
+      paragraphs: [sentence.repeat(6)],
+      bullets: [sentence],
+    })),
+  };
+  const response = (value: unknown) =>
+    new Response(
+      JSON.stringify({
+        output: [
+          { content: [{ type: "output_text", text: JSON.stringify(value) }] },
+        ],
+      }),
+    );
+  const issues = ["source-0: reescreva o tratamento editorial desta seção"];
+  const first = vi
+    .fn()
+    .mockImplementation(async () =>
+      response(
+        first.mock.calls.length % 2 ? body : { approved: false, issues },
+      ),
+    );
+  let checkpoint: NonNullable<
+    Parameters<typeof writeNewsletter>[5]
+  >["checkpoint"];
+  await expect(
+    writeNewsletter(sources, 5, first, [], (event) => {
+      if (event.stage === "draft")
+        checkpoint = {
+          draft: event.draft,
+          sourceFingerprint: event.sourceFingerprint!,
+          issues,
+        };
+    }),
+  ).rejects.toThrow("newsletter_writer_review_failed");
+  const corrected = {
+    ...body,
+    sections: body.sections.map((s, i) => ({
+      ...s,
+      paragraphs: [
+        i === 0
+          ? sentence.repeat(7)
+          : "Esta mudança fora da seção apontada não deve ser usada.",
+      ],
+    })),
+  };
+  const second = vi
+    .fn()
+    .mockResolvedValueOnce(response(corrected))
+    .mockResolvedValueOnce(response({ approved: true, issues: [] }));
+  const result = await writeNewsletter(sources, 5, second, [], undefined, {
+    feedback: issues,
+    checkpoint,
+  });
+  expect(
+    JSON.parse(JSON.parse(second.mock.calls[0][1].body).input).correction
+      .previousDraft,
+  ).toEqual(newsletterDraftSchema.parse(body));
+  expect(result.sections[0].paragraphs).toEqual(
+    corrected.sections[0].paragraphs.map((p) => p.trim()),
+  );
+  expect(result.sections.slice(1)).toEqual(
+    newsletterDraftSchema.parse(body).sections.slice(1),
+  );
+  expect(second).toHaveBeenCalledTimes(2);
+
+  const changedSources = sources.map((s) => ({
+    ...s,
+    text: s.text + " Outra fonte foi atualizada.",
+  }));
+  const changed = vi
+    .fn()
+    .mockResolvedValueOnce(response(body))
+    .mockResolvedValueOnce(response({ approved: true, issues: [] }));
+  await writeNewsletter(changedSources, 5, changed, [], undefined, {
+    checkpoint,
+  });
+  expect(
+    JSON.parse(JSON.parse(changed.mock.calls[0][1].body).input).correction,
+  ).toBeUndefined();
 });

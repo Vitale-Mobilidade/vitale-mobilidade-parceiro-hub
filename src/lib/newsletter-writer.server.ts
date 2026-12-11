@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { createHash } from "node:crypto";
 export type NewsletterEvidence = {
   id: string;
   title: string;
@@ -130,6 +131,7 @@ async function structured(
                 "[redacted]",
               )
               .replace(/https?:\/\/\S+/g, "[url]")
+              .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
               .slice(0, 500)
           : undefined;
       try {
@@ -279,7 +281,12 @@ export type NewsletterGatewayDiagnostic = {
   requestId?: string;
 };
 export type NewsletterWriterDiagnostic =
-  | { stage: "draft"; attempt: number; draft: NewsletterDraft }
+  | {
+      stage: "draft";
+      attempt: number;
+      draft: NewsletterDraft;
+      sourceFingerprint?: string;
+    }
   | { stage: "review"; attempt: number; approved: boolean; issues: string[] }
   | {
       stage: "error";
@@ -350,6 +357,11 @@ export function mergeNewsletterCorrection(
 export type NewsletterEditorialDirection = {
   prompt?: string;
   feedback?: string[];
+  checkpoint?: {
+    sourceFingerprint: string;
+    draft: NewsletterDraft;
+    issues: string[];
+  };
 };
 export async function writeNewsletter(
   sources: NewsletterEvidence[],
@@ -362,6 +374,9 @@ export async function writeNewsletter(
   // At most one content repair, four calls, and 120s across the entire writer.
   const deadline = Date.now() + 120_000;
   const openings = [...new Set(previousOpenings)].slice(0, 6);
+  const sourceFingerprint = createHash("sha256")
+    .update(JSON.stringify(sources))
+    .digest("hex");
   const sourceInputs = sources.map((source) => {
     const spans = source.text
       .split(/\n|(?<=[.!?])\s+/)
@@ -414,6 +429,24 @@ export async function writeNewsletter(
         fromReview?: boolean;
       }
     | undefined;
+  const checkpoint = direction?.checkpoint;
+  const previous = newsletterDraftSchema.safeParse(checkpoint?.draft);
+  if (
+    checkpoint?.sourceFingerprint === sourceFingerprint &&
+    previous.success &&
+    Array.isArray(checkpoint.issues) &&
+    checkpoint.issues.length > 0 &&
+    checkpoint.issues.length <= 10 &&
+    checkpoint.issues.every(
+      (issue) => typeof issue === "string" && issue.length <= 2000,
+    )
+  ) {
+    correction = {
+      previousDraft: previous.data,
+      issues: checkpoint.issues,
+      fromReview: true,
+    };
+  }
   const report = (event: NewsletterWriterDiagnostic) => {
     try {
       onDiagnostic?.(event);
@@ -436,7 +469,9 @@ export async function writeNewsletter(
             weekday,
             sources: sourceInputs,
             previousOpenings: openings,
-            editorialDirection: direction,
+            editorialDirection: direction
+              ? { prompt: direction.prompt, feedback: direction.feedback }
+              : undefined,
             correction,
           },
           newsletterDraftSchema,
@@ -452,7 +487,7 @@ export async function writeNewsletter(
           correction.issues,
           sources,
         );
-      report({ stage: "draft", attempt, draft });
+      report({ stage: "draft", attempt, draft, sourceFingerprint });
       validateNewsletterEvidence(draft, sources);
       const currentOpening = normalizeQuote(draft.opening.join("\n\n"));
       if (

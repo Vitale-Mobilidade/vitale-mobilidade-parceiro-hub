@@ -424,6 +424,8 @@ export async function newsletterTick(request: Request): Promise<Response> {
     const manualDue =
       requested != null &&
       !requested.schedule_hold &&
+      Number.isInteger(requested.revision) &&
+      requested.revision > 0 &&
       requested.approved_revision === requested.revision &&
       newsletterSendAllowed(clock.day, requested.manual_send_until, new Date());
     if ((!clock.due && !manualDue) || !s.enabled) {
@@ -587,7 +589,10 @@ export async function newsletterTick(request: Request): Promise<Response> {
     const history = await newsletterHistory(db, window.day);
     if (!draft.fingerprint)
       throw new Error("newsletter_scheduled_draft_invalid");
-    const approved = draft.approved_revision === draft.revision;
+    const approved =
+      Number.isInteger(draft.revision) &&
+      draft.revision > 0 &&
+      draft.approved_revision === draft.revision;
     if (
       !window.due &&
       (!approved ||

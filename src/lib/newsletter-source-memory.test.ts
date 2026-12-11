@@ -141,3 +141,25 @@ it("fails closed when an old source cannot be resolved", async () => {
     "newsletter_sources_unavailable",
   );
 });
+
+it("resolves article sources beyond six editions and caches shared article URLs", async () => {
+  const history = Array.from({ length: 9 }, (_, i) => ({
+    subject: `Edition ${i}`,
+    editionNumber: 20 - i,
+    intro: "Intro",
+    bike: { title: "Bike", url: "https://vitalemobilidade.com/radar/bike" },
+    articles: [
+      {
+        title: "Article",
+        url: "https://vitalemobilidade.com/conteudos/old-source",
+      },
+    ],
+    videos: [],
+    ...(i < 7 ? { sourceVideoIds: [`known-${i}`] } : {}),
+  }));
+  const read = vi.fn(async () => ({ videoId: "older-than-six" }));
+  expect(await newsletterUsedSources(history, read)).toContain(
+    "older-than-six",
+  );
+  expect(read).toHaveBeenCalledTimes(1);
+});

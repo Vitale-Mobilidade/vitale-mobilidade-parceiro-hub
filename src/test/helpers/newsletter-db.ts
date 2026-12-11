@@ -35,7 +35,7 @@ export function newsletterTestDb(seed: Record<string, any[]> = {}) {
           writes.push({ table, op, value: structuredClone(value) });
         if (op === "insert") {
           const row = {
-            id: "00000000-0000-4000-8000-000000000010",
+            id: `00000000-0000-4000-8000-${String(10 + tables[table].length).padStart(12, "0")}`,
             revision: 1,
             attempts: 0,
             status: "queued",
