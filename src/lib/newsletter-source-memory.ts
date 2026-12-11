@@ -18,12 +18,17 @@ export async function newsletterUsedSources<T extends { videoId: string }>(
       ...p.videos.flatMap((v) => newsletterVideoId(v.url) ?? []),
     ]),
   );
-  const recent = [
+  const editions = [
     ...new Map(history.map((p) => [p.editionNumber ?? p.subject, p])).values(),
-  ].slice(0, 6);
-  for (const p of recent.filter((p) => !p.sourceVideoIds)) {
+  ];
+  const cache = new Map<string, Promise<T | null>>();
+  for (const p of editions.filter((p) => !p.sourceVideoIds?.length)) {
     const articles = await Promise.all(
-      p.articles.map((a) => read(new URL(a.url).pathname.split("/").pop()!)),
+      p.articles.map((a) => {
+        const slug = new URL(a.url).pathname.split("/").pop()!;
+        if (!cache.has(slug)) cache.set(slug, read(slug));
+        return cache.get(slug)!;
+      }),
     );
     if (articles.some((a) => !a))
       throw new Error("newsletter_sources_unavailable");

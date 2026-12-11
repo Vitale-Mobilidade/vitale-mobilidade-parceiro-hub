@@ -34,6 +34,10 @@ export async function notifyNewsletterError(
       ? [identity, ...editorialCodes.map((code) => `${day}:${code}`)]
       : [identity];
   const explanations: Record<string, string> = {
+    newsletter_writer_budget_limit:
+      "O gateway de IA recusou uma chamada com HTTP 402. A preparação distingue essa recusa de reprovação editorial e pode tentar novamente com intervalo e limite. Um bloqueio financeiro persistente exige regularizar o serviço; a automação não compra créditos nem libera conteúdo reprovado.",
+    newsletter_writer_rate_limited:
+      "O gateway limitou temporariamente as chamadas (HTTP 429). A preparação respeita o intervalo e um limite separado de novas tentativas, sem liberar conteúdo reprovado.",
     newsletter_spam_complaint_contact_suppressed:
       "Uma pessoa marcou esta edição como spam. O contato foi suprimido; a denúncia não pausa a automação dos demais inscritos.",
     newsletter_recipient_bounced:

@@ -7,7 +7,10 @@ import {
   newsletterModelFamily,
   newsletterBikeRecencyPenalty,
 } from "./newsletter-models";
-import { compareOfferClickRelevance, offerClickPriority } from "../../supabase/functions/_shared/bike-relevance";
+import {
+  compareOfferClickRelevance,
+  offerClickPriority,
+} from "../../supabase/functions/_shared/bike-relevance";
 export type NewsletterCategory =
   "comparison" | "practical" | "review" | "guide" | "price" | "variety";
 export const NEWSLETTER_CATEGORY_LABELS = {
@@ -80,6 +83,19 @@ export type NewsletterCandidate = {
   bikeIds?: string[];
   offerClickRank30d?: number | null;
 };
+/** A seasonal sales headline cannot become a current offer outside its season. */
+export function newsletterSourceInSeason(item: NewsletterCandidate, now: Date) {
+  if (!/black\s*friday|black\s*november|cyber\s*monday/i.test(item.title))
+    return true;
+  const localDay = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "America/Sao_Paulo",
+  }).format(now);
+  const published = item.publishedAt ?? item.date ?? "";
+  return (
+    localDay.slice(5, 7) === "11" &&
+    published.slice(0, 4) === localDay.slice(0, 4)
+  );
+}
 /** Diversity across media, not just within each list. Never fill scarce slots with duplicates. */
 export function curateNewsletter<
   A extends NewsletterCandidate,
@@ -105,7 +121,12 @@ export function curateNewsletter<
           ),
       )
       .filter((x) => Number.isFinite(date(x)) && date(x) <= now.getTime())
-      .sort((a, b) => offerClickPriority(a.offerClickRank30d) - offerClickPriority(b.offerClickRank30d) || date(b) - date(a));
+      .filter((x) => newsletterSourceInSeason(x, now))
+      .sort(
+        (a, b) =>
+          offerClickPriority(a.offerClickRank30d) -
+            offerClickPriority(b.offerClickRank30d) || date(b) - date(a),
+      );
   const used = new Set<NewsletterCategory>();
   const videoIds = new Set<string>();
   const titles = new Set<string>();
@@ -209,7 +230,8 @@ export function selectFeaturedNewsletterBike<
     (matches(relatedIds, b) ? 30 : 0) +
     (matches(radarIds, b) ? 10 : 0) +
     (newsletterBikeRecencyPenalty(b.id, recentIds) > 0
-      ? 3 + newsletterBikeRecencyPenalty(b.id, recentIds) / recentIds.length : 0);
+      ? 3 + newsletterBikeRecencyPenalty(b.id, recentIds) / recentIds.length
+      : 0);
   return bikes
     .filter((b) => !excludedNewsletterMotorcycle(b.id, b.name))
     .sort((a, b) => score(a) - score(b) || compareOfferClickRelevance(a, b))[0];

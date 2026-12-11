@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   curateNewsletter,
   newsletterCategory,
+  newsletterSourceInSeason,
   selectFeaturedNewsletterBike,
 } from "./newsletter-curation";
 const now = new Date("2026-10-07T22:00:00Z"),
@@ -15,6 +16,27 @@ const v = (title: string, day = "07") => ({
   title,
   date: `2026-10-${day}`,
   videoId: title,
+});
+it("excludes expired seasonal promotions while retaining the evergreen archive", () => {
+  const promotion = {
+    title: "V9 Max na Black Friday: quando vale a pena",
+    publishedAt: "2026-11-26",
+  };
+  expect(
+    newsletterSourceInSeason(promotion, new Date("2026-12-01T02:59:00Z")),
+  ).toBe(true);
+  expect(
+    newsletterSourceInSeason(promotion, new Date("2026-12-01T03:00:00Z")),
+  ).toBe(false);
+  expect(
+    newsletterSourceInSeason(promotion, new Date("2027-11-25T12:00:00Z")),
+  ).toBe(false);
+  expect(
+    newsletterSourceInSeason(
+      { title: "V9 Max: como funciona o painel", publishedAt: "2025-01-01" },
+      new Date("2026-12-11"),
+    ),
+  ).toBe(true);
 });
 describe("newsletter editorial diversity", () => {
   it("avoids four comparative items even when those are the newest", () => {

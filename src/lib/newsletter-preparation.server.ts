@@ -3,6 +3,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { automaticNewsletter } from "./newsletter-sources.server";
 import { newsletterDraftContentSchema } from "./newsletter-drafts";
 import type { NewsletterContent } from "./newsletter";
+import type {
+  NewsletterGatewayDiagnostic,
+  NewsletterEditorialDirection,
+} from "./newsletter-writer.server";
 async function required<T>(
   operation: PromiseLike<{ data: T; error: unknown }>,
 ) {
@@ -46,9 +50,32 @@ export async function prepareNewsletterDraft(
       .eq("edition_day", day)
       .maybeSingle(),
   );
+  // A persisted start consumes editorial budget even if the process dies. Only
+  // a confirmed 402/429 BEFORE any draft may use the separate rejection budget.
+  // The existing audit table keeps both budgets durable without changing schema.
+  const runs =
+    (await required(
+      db
+        .from("editorial_audit_logs")
+        .select("id,detail")
+        .eq("entity_type", "newsletter")
+        .eq("entity_id", day)
+        .eq("action", "newsletter_preparation_attempt")
+        .order("id")
+        .limit(9),
+    )) ?? [];
+  const legacyAttempts = runs.length
+    ? Number.isInteger(runs[0].detail?.legacyAttempts)
+      ? Math.max(0, Math.min(3, runs[0].detail.legacyAttempts))
+      : 3
+    : (state?.attempts ?? 0);
+  const rejections = runs.filter(
+    (run) => run.detail?.outcome === "gateway_rejected",
+  ).length;
+  const paidAttempts = legacyAttempts + runs.length - rejections;
   if (
     draft &&
-    (forceFallback || sendingWindow || (state?.attempts ?? 0) >= 2)
+    (forceFallback || sendingWindow || paidAttempts >= 2 || rejections >= 6)
   ) {
     await notifyNewsletterError(
       db,
@@ -73,6 +100,14 @@ export async function prepareNewsletterDraft(
   const feedback: string[] = Array.isArray(state?.feedback)
     ? state.feedback
     : [];
+  const previousCheckpoint = [...runs]
+    .reverse()
+    .find((run) => run.detail?.checkpoint)?.detail.checkpoint;
+  let checkpoint: NewsletterEditorialDirection["checkpoint"];
+  let latestDraft:
+    | NonNullable<NewsletterEditorialDirection["checkpoint"]>["draft"]
+    | undefined;
+  let latestSourceFingerprint: string | undefined;
   const next = new Date(now.getTime() + 30 * 60_000).toISOString();
   const record = async (extra: Record<string, unknown>) => {
     await required(
@@ -104,6 +139,25 @@ export async function prepareNewsletterDraft(
       : automaticNewsletter(
           ...args,
           (event) => {
+            if (event.stage === "draft") {
+              producedDraft = true;
+              latestDraft = event.draft;
+              latestSourceFingerprint = event.sourceFingerprint;
+              checkpoint = undefined;
+            }
+            if (event.stage === "error") gateway = event.gateway;
+            if (
+              event.stage === "review" &&
+              !event.approved &&
+              event.issues.length &&
+              latestDraft &&
+              latestSourceFingerprint
+            )
+              checkpoint = {
+                draft: latestDraft,
+                sourceFingerprint: latestSourceFingerprint,
+                issues: event.issues,
+              };
             if (
               event.stage === "review" ||
               (event.stage === "error" && event.issues?.length)
@@ -117,10 +171,24 @@ export async function prepareNewsletterDraft(
               );
           },
           "agent",
-          { feedback },
+          { feedback, checkpoint: previousCheckpoint },
         );
   };
   let created = false;
+  let runId: number | undefined;
+  let producedDraft = false;
+  let gateway: NewsletterGatewayDiagnostic | undefined;
+  const finishRun = async (detail: Record<string, unknown>) => {
+    if (runId !== undefined)
+      await required(
+        db
+          .from("editorial_audit_logs")
+          .update({
+            detail: { legacyAttempts, ...detail },
+          })
+          .eq("id", runId),
+      );
+  };
   try {
     await record({}); // Persist the retry/cost budget before any external generation.
     if (!draft) {
@@ -144,7 +212,12 @@ export async function prepareNewsletterDraft(
       );
       created = true;
     }
-    if (forceFallback || sendingWindow || attempts >= 3) {
+    if (
+      forceFallback ||
+      sendingWindow ||
+      paidAttempts >= 2 ||
+      rejections >= 6
+    ) {
       await record({
         next_attempt_at: null,
         last_error: "newsletter_editorial_approval_required",
@@ -157,6 +230,21 @@ export async function prepareNewsletterDraft(
       };
     }
     if (!draft) throw new Error("newsletter_database_failed");
+    const run = await required(
+      db
+        .from("editorial_audit_logs")
+        .insert({
+          actor: null,
+          action: "newsletter_preparation_attempt",
+          entity_type: "newsletter",
+          entity_id: day,
+          detail: { legacyAttempts, outcome: "started" },
+        })
+        .select("id")
+        .single(),
+    );
+    if (!run?.id) throw new Error("newsletter_database_failed");
+    runId = run.id;
     const edition = await generate("agent");
     if (edition.recovered)
       await notifyNewsletterError(
@@ -192,6 +280,7 @@ export async function prepareNewsletterDraft(
         .maybeSingle(),
     );
     if (!saved) throw new Error("newsletter_draft_conflict");
+    await finishRun({ outcome: "approved" });
     await record({ next_attempt_at: null, last_error: null });
     return { ok: true, draftPrepared: true, fallback: false };
   } catch (error) {
@@ -207,17 +296,48 @@ export async function prepareNewsletterDraft(
       ].includes(code)
     )
       throw error;
-    if (!feedback.length) feedback.push(code);
+    const rejectedBeforeDraft =
+      !producedDraft &&
+      ((code === "newsletter_writer_budget_limit" && gateway?.status === 402) ||
+        (code === "newsletter_writer_rate_limited" && gateway?.status === 429));
+    await finishRun({
+      outcome: rejectedBeforeDraft ? "gateway_rejected" : "failed",
+      code,
+      ...(gateway ? { gateway } : {}),
+      ...(checkpoint ? { checkpoint } : {}),
+    });
+    // Do not feed operational errors to the editorial model as writing advice.
+    if (!feedback.length && !gateway) feedback.push(code);
+    const retry = rejectedBeforeDraft
+      ? rejections + 1 < 6 && paidAttempts < 2
+      : paidAttempts + (runId === undefined ? 0 : 1) < 2;
+    const retryAfterSeconds = Number(gateway?.retryAfter);
+    const retryAfterMs =
+      Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+        ? retryAfterSeconds * 1000
+        : Math.max(0, Date.parse(gateway?.retryAfter ?? "") - now.getTime()) ||
+          0;
+    const retryAt = rejectedBeforeDraft
+      ? new Date(
+          now.getTime() +
+            Math.max(
+              code === "newsletter_writer_budget_limit"
+                ? 4 * 3_600_000
+                : 30 * 60_000,
+              Math.min(retryAfterMs, 24 * 3_600_000),
+            ),
+        ).toISOString()
+      : next;
     await record({
       last_error: code,
-      next_attempt_at: draft && attempts >= 2 ? null : next,
+      next_attempt_at: !draft || retry ? retryAt : null,
       feedback,
     });
     return {
       ok: false,
       draftPrepared: created,
       fallback: !!draft,
-      preparationRetry: !draft || attempts < 2,
+      preparationRetry: !draft || retry,
       error: code,
     };
   }
