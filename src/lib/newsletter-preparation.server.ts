@@ -147,7 +147,10 @@ export async function prepareNewsletterDraft(
               latestSourceFingerprint = event.sourceFingerprint;
               checkpoint = undefined;
             }
-            if (event.stage === "error") gateway = event.gateway;
+            if (event.stage === "error") {
+              gateway = event.gateway;
+              errorAttempt = event.attempt;
+            }
             if (
               event.stage === "review" &&
               !event.approved &&
@@ -180,6 +183,7 @@ export async function prepareNewsletterDraft(
   let runId: number | undefined;
   let producedDraft = false;
   let gateway: NewsletterGatewayDiagnostic | undefined;
+  let errorAttempt: number | undefined;
   const finishRun = async (detail: Record<string, unknown>) => {
     if (runId !== undefined)
       await required(
@@ -300,11 +304,13 @@ export async function prepareNewsletterDraft(
       throw error;
     const rejectedBeforeDraft =
       !producedDraft &&
+      errorAttempt === 0 &&
       ((code === "newsletter_writer_budget_limit" && gateway?.status === 402) ||
         (code === "newsletter_writer_rate_limited" && gateway?.status === 429));
     await finishRun({
       outcome: rejectedBeforeDraft ? "gateway_rejected" : "failed",
       code,
+      errorAttempt,
       ...(gateway ? { gateway } : {}),
       ...(checkpoint ? { checkpoint } : {}),
     });
