@@ -128,6 +128,29 @@ it("source outages retry without any model and never create fake content", async
   expect(writer.mock.calls[0][5]).toBe("fallback");
 });
 
+it("recovers after source outages without charging editorial budget before the first draft existed", async () => {
+  const f = newsletterTestDb({
+    newsletter_preparations: [
+      {
+        edition_day: day,
+        attempts: 3,
+        next_attempt_at: null,
+        last_error: "newsletter_sources_unavailable",
+      },
+    ],
+  });
+  writer.mockImplementation(async (...a: any[]) =>
+    a[5] === "fallback" ? simple : agent,
+  );
+  expect(await run(f.db)).toMatchObject({ ok: true, fallback: false });
+  expect(writer).toHaveBeenCalledTimes(2);
+  expect(
+    f.tables.editorial_audit_logs.find(
+      (r: any) => r.action === "newsletter_preparation_attempt",
+    ).detail.legacyAttempts,
+  ).toBe(0);
+});
+
 it("does not let an earlier cooldown block deterministic recovery at the end of the sending window", async () => {
   const f = newsletterTestDb({
     newsletter_preparations: [

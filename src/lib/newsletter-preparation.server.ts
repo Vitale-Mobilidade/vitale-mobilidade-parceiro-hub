@@ -68,7 +68,9 @@ export async function prepareNewsletterDraft(
     ? Number.isInteger(runs[0].detail?.legacyAttempts)
       ? Math.max(0, Math.min(3, runs[0].detail.legacyAttempts))
       : 3
-    : (state?.attempts ?? 0);
+    : draft
+      ? (state?.attempts ?? 0)
+      : 0; // Without a draft, the legacy flow never reached the model.
   const rejections = runs.filter(
     (run) => run.detail?.outcome === "gateway_rejected",
   ).length;
