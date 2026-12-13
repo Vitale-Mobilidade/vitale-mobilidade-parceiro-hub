@@ -409,6 +409,14 @@ export async function newsletterTick(request: Request): Promise<Response> {
     const clock = newsletterWindow(new Date());
     const preparation = newsletterPreparation(new Date());
     tok = await lock(db);
+    if (s.last_error === "newsletter_busy")
+      await must(
+        db
+          .from("newsletter_settings")
+          .update({ last_error: null })
+          .eq("singleton", true)
+          .eq("last_error", "newsletter_busy"),
+      );
     const requested =
       s.enabled && !clock.due && [1, 3, 5].includes(clock.weekday)
         ? await must(
@@ -671,6 +679,9 @@ export async function newsletterTick(request: Request): Promise<Response> {
     return Response.json({ ok: true, prepared: true });
   } catch (e) {
     const code = errorCode(e);
+    // A concurrent tick owns the lease. Do not overwrite its operation status.
+    if (!tok && code === "newsletter_busy")
+      return Response.json({ ok: false, error: code }, { status: 409 });
     if (tok)
       await notifyNewsletterError(db, newsletterWindow(new Date()).day, code);
     if (

@@ -1,4 +1,7 @@
-import { notifyNewsletterError } from "./newsletter-alert.server";
+import {
+  isNewsletterEditorialError,
+  notifyNewsletterError,
+} from "./newsletter-alert.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { automaticNewsletter } from "./newsletter-sources.server";
 import { newsletterDraftContentSchema } from "./newsletter-drafts";
@@ -111,7 +114,7 @@ export async function prepareNewsletterDraft(
     | undefined;
   let latestSourceFingerprint: string | undefined;
   const next = new Date(now.getTime() + 30 * 60_000).toISOString();
-  const record = async (extra: Record<string, unknown>) => {
+  const record = async (extra: Record<string, unknown>, alert = true) => {
     await required(
       db.from("newsletter_preparations").upsert(
         {
@@ -125,7 +128,7 @@ export async function prepareNewsletterDraft(
         { onConflict: "edition_day" },
       ),
     );
-    if (typeof extra.last_error === "string")
+    if (alert && typeof extra.last_error === "string")
       await notifyNewsletterError(db, day, extra.last_error);
   };
   const contentHistory = history.map((p) => p.payload.content).filter(Boolean);
@@ -336,16 +339,22 @@ export async function prepareNewsletterDraft(
             ),
         ).toISOString()
       : next;
-    await record({
-      last_error: code,
-      next_attempt_at: !draft || retry ? retryAt : null,
-      feedback,
-    });
+    const preparationRetry = !draft || retry;
+    await record(
+      {
+        last_error: code,
+        next_attempt_at: preparationRetry ? retryAt : null,
+        feedback,
+      },
+      // Preserve feedback/checkpoint for automatic recovery before asking the
+      // operator to intervene. Infrastructure and financial errors still alert.
+      !preparationRetry || !isNewsletterEditorialError(code),
+    );
     return {
       ok: false,
       draftPrepared: created,
       fallback: !!draft,
-      preparationRetry: !draft || retry,
+      preparationRetry,
       error: code,
     };
   }

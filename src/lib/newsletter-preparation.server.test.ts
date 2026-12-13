@@ -4,6 +4,11 @@ import proof from "../../artifacts/newsletter-agent-refined-proof.json";
 import { newsletterTestDb } from "@/test/helpers/newsletter-db";
 const writer = vi.hoisted(() => vi.fn());
 vi.mock("./newsletter-sources.server", () => ({ automaticNewsletter: writer }));
+const notify = vi.hoisted(() => vi.fn());
+vi.mock("./newsletter-alert.server", async (original) => ({
+  ...(await original<typeof import("./newsletter-alert.server")>()),
+  notifyNewsletterError: notify,
+}));
 import { prepareNewsletterDraft } from "./newsletter-preparation.server";
 afterEach(() => vi.resetAllMocks());
 const now = new Date("2026-10-18T13:00:00Z"),
@@ -347,4 +352,64 @@ it("persists the rejected checkpoint and supplies it to the next bounded run", a
     fallback: false,
   });
   expect(paid).toBe(2);
+});
+
+it("does not escalate a recoverable editorial rejection, then recovers without an alert", async () => {
+  const f = newsletterTestDb();
+  writer.mockImplementation(async (...args: any[]) => {
+    if (args[5] === "fallback") return simple;
+    throw new Error("newsletter_writer_review_failed");
+  });
+  await run(f.db);
+  expect(notify).not.toHaveBeenCalled();
+  expect(f.tables.newsletter_preparations[0].last_error).toBe(
+    "newsletter_writer_review_failed",
+  );
+  writer.mockResolvedValue(agent);
+  await run(f.db, new Date(now.getTime() + 31 * 60_000));
+  expect(notify).not.toHaveBeenCalled();
+  expect(f.tables.newsletter_preparations[0].last_error).toBeNull();
+  expect(f.tables.newsletter_drafts[0].generation_mode).toBe("agent");
+});
+
+it("escalates the final editorial rejection and does not approve contingency", async () => {
+  const f = newsletterTestDb();
+  writer.mockImplementation(async (...args: any[]) => {
+    if (args[5] === "fallback") return simple;
+    throw new Error("newsletter_writer_review_failed");
+  });
+  await run(f.db);
+  await run(f.db, new Date(now.getTime() + 31 * 60_000));
+  expect(notify).toHaveBeenCalledExactlyOnceWith(
+    f.db,
+    day,
+    "newsletter_writer_review_failed",
+  );
+  expect(f.tables.newsletter_preparations[0].next_attempt_at).toBeNull();
+  expect(f.tables.newsletter_drafts[0].generation_mode).toBe("fallback");
+});
+
+it.each([
+  "newsletter_writer_budget_limit",
+  "newsletter_writer_rate_limited",
+  "newsletter_sources_unavailable",
+])(
+  "keeps immediate operational alerts for %s while a retry remains",
+  async (code) => {
+    const f = newsletterTestDb();
+    writer.mockRejectedValue(new Error(code));
+    expect(await run(f.db)).toMatchObject({ preparationRetry: true });
+    expect(notify).toHaveBeenCalledExactlyOnceWith(f.db, day, code);
+  },
+);
+
+it("still escalates contingency when the sending window prevents another attempt", async () => {
+  const f = newsletterTestDb();
+  writer.mockResolvedValue(simple);
+  await run(f.db, now, true);
+  expect(notify).toHaveBeenCalledExactlyOnceWith(
+    f.db,
+    day,
+    "newsletter_editorial_approval_required",
+  );
 });
