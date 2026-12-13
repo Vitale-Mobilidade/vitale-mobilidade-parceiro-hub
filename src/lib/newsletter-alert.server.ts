@@ -2,6 +2,23 @@ import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { EDITORIAL_ALERT_RECIPIENT } from "../../supabase/functions/_shared/editorial-alert";
 
+const editorialCodes = [
+  "newsletter_editorial_approval_required",
+  "newsletter_writer_review_failed",
+  "newsletter_writer_evidence_invalid",
+  "newsletter_writer_opening_invalid",
+  "newsletter_writer_source_mismatch",
+  "newsletter_writer_length_invalid",
+  "newsletter_writer_sales_headline",
+  "newsletter_writer_repeated_opening",
+  "newsletter_writer_invalid_output",
+  "newsletter_writer_editorial_copy_required",
+];
+
+export function isNewsletterEditorialError(code: string) {
+  return editorialCodes.includes(code);
+}
+
 /** Same operations destination as articles; one accepted alert per edition/error. */
 export async function notifyNewsletterError(
   db: SupabaseClient,
@@ -13,19 +30,7 @@ export async function notifyNewsletterError(
   const reason = /^[a-z0-9_]{1,100}$/.test(code)
     ? code
     : "newsletter_operation_failed";
-  const editorialCodes = [
-    "newsletter_editorial_approval_required",
-    "newsletter_writer_review_failed",
-    "newsletter_writer_evidence_invalid",
-    "newsletter_writer_opening_invalid",
-    "newsletter_writer_source_mismatch",
-    "newsletter_writer_length_invalid",
-    "newsletter_writer_sales_headline",
-    "newsletter_writer_repeated_opening",
-    "newsletter_writer_invalid_output",
-    "newsletter_writer_editorial_copy_required",
-  ];
-  const category = editorialCodes.includes(reason)
+  const category = isNewsletterEditorialError(reason)
     ? "newsletter_editorial_preparation_failed"
     : reason;
   const identity = `${day}:${category}`;

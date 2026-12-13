@@ -102,6 +102,90 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe("newsletter authorization and dispatch recovery", () => {
+  it("clears only stale contention after acquiring the lease on a recovered edition", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-13T11:00:00Z"));
+    const f = newsletterTestDb({
+      newsletter_settings: [
+        { singleton: true, ...config, last_error: "newsletter_busy" },
+      ],
+      newsletter_drafts: [
+        {
+          id,
+          edition_day: "2026-12-14",
+          revision: 2,
+          generation_mode: "agent",
+        },
+      ],
+    });
+    f.db.rpc = vi.fn(async (name: string) => ({
+      data:
+        name === "newsletter_acquire"
+          ? id
+          : name === "newsletter_next_edition_number"
+            ? 26
+            : true,
+      error: null,
+    }));
+    createClient.mockReturnValue(f.db);
+    const response = await newsletterTick(
+      new Request("https://example.invalid", {
+        method: "POST",
+        headers: {
+          "x-worker-signature": "synthetic",
+          "x-worker-issued-at": "1",
+        },
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(f.tables.newsletter_settings[0]).toMatchObject({
+      enabled: true,
+      last_error: null,
+    });
+    expect(automaticNewsletter).not.toHaveBeenCalled();
+    expect(f.writes).toEqual([
+      {
+        table: "newsletter_settings",
+        op: "update",
+        value: { last_error: null },
+      },
+    ]);
+  });
+  it("leaves the lease owner's status untouched when another tick is busy", async () => {
+    const f = newsletterTestDb({
+      newsletter_settings: [
+        { singleton: true, ...config, last_error: "existing_failure" },
+      ],
+    });
+    f.db.rpc = vi.fn(async (name: string) => ({
+      data: name === "newsletter_authorize" ? true : null,
+      error: null,
+    }));
+    createClient.mockReturnValue(f.db);
+    const response = await newsletterTick(
+      new Request("https://example.invalid", {
+        method: "POST",
+        headers: {
+          "x-worker-signature": "synthetic",
+          "x-worker-issued-at": "1",
+        },
+      }),
+    );
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      ok: false,
+      error: "newsletter_busy",
+    });
+    expect(f.writes).toHaveLength(0);
+    expect(f.tables.newsletter_settings[0]).toMatchObject({
+      enabled: true,
+      last_error: "existing_failure",
+    });
+    expect(f.db.rpc.mock.calls.map(([name]: [string]) => name)).toEqual([
+      "newsletter_authorize",
+      "newsletter_acquire",
+    ]);
+  });
   it("rejects unsigned worker requests before database access", async () => {
     expect(
       (
