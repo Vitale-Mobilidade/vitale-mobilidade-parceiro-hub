@@ -1,0 +1,108 @@
+{
+  "operation": "bounded dispatch jobs",
+  "authorized": true,
+  "applied": false,
+  "configuration_unchanged": true,
+  "migration_created": false,
+  "attempts": [
+    {
+      "request": "umsg_01m9xffew8e43a7npbdyesyg58",
+      "status": "completed",
+      "result": "rejected and rolled back",
+      "error_code": "42501",
+      "error": "permission denied for table job",
+      "cost_credits": 2
+    },
+    {
+      "request": "umsg_01m9xfyjbcegraecbkh1sxznr3",
+      "status": "completed",
+      "result": "rejected and rolled back",
+      "error_code": "25001",
+      "error": "SET TRANSACTION ISOLATION LEVEL must be called before any query",
+      "cost_credits": 1
+    }
+  ],
+  "independent_final_health": {
+    "rows": [
+      {
+        "checked_at": "2026-12-15 18:43:09.183911+00",
+        "connections": 20,
+        "recent_failed_runs": 0,
+        "recent_runs": 54,
+        "waiting_locks": 0
+      }
+    ]
+  },
+  "independent_final_config": {
+    "rows": [
+      {
+        "active": true,
+        "command": "select public.dispatch_youtube_editorial_tick('youtube-hourly');",
+        "command_digest": "5784b8605e500c664400822e557ab9a8",
+        "jobid": 6,
+        "jobname": "youtube-editorial-hourly",
+        "schedule": "12 * * * *"
+      },
+      {
+        "active": true,
+        "command": "select public.dispatch_youtube_editorial_tick('youtube-drain');",
+        "command_digest": "7ef139c16492453311434a9a62d30b8c",
+        "jobid": 7,
+        "jobname": "youtube-editorial-drain",
+        "schedule": "* * * * *"
+      },
+      {
+        "active": true,
+        "command": "select public.dispatch_price_alert_hotpipe();",
+        "command_digest": "1808a40f70678b5d1fe0e19f14cdb074",
+        "jobid": 8,
+        "jobname": "price-alert-hotpipe",
+        "schedule": "* * * * *"
+      },
+      {
+        "active": true,
+        "command": "SELECT public.newsletter_dispatch();",
+        "command_digest": "814fa69ad880ca66619f273ebcd7a00e",
+        "jobid": 9,
+        "jobname": "vitale-newsletter",
+        "schedule": "*/5 * * * *"
+      },
+      {
+        "active": true,
+        "command": "SELECT public.member_billing_dispatch();",
+        "command_digest": "f42239cf6c818a84babd02e71c86dd93",
+        "jobid": 10,
+        "jobname": "vitale-classifieds-billing",
+        "schedule": "* * * * *"
+      },
+      {
+        "active": true,
+        "command": "SELECT public.dispatch_podcast_tick();",
+        "command_digest": "a7447fc9c3eee6f5a61fd9b99f45237d",
+        "jobid": 11,
+        "jobname": "vitale-podcast-release",
+        "schedule": "0,10,15-19,22,30,40,45-49,52 * * * *"
+      },
+      {
+        "active": true,
+        "command": "SELECT public.dispatch_podcast_instagram_schedule();",
+        "command_digest": "aabedc6c8883ae081b2346e71120f35c",
+        "jobid": 12,
+        "jobname": "vitale-podcast-instagram-schedule",
+        "schedule": "* * * * *"
+      },
+      {
+        "active": true,
+        "command": "SELECT public.dispatch_instagram_single_tick();",
+        "command_digest": "2f136d546bfdffa15c704fedb247ad0b",
+        "jobid": 13,
+        "jobname": "vitale-instagram-single-morning",
+        "schedule": "* * * * *"
+      }
+    ]
+  },
+  "size": "Tiny",
+  "no_manual_dispatch": true,
+  "no_permissions_changed": true,
+  "next_required_capability": "Official migration executor that sets isolation before queries, or an officially supported atomic compare-and-set API for cron configuration. Do not remove concurrency guard or bypass migration journal."
+}

@@ -1,0 +1,27 @@
+{
+  "pr": "https://github.com/Vitale-Mobilidade/vitale-mobilidade-parceiro-hub/pull/183",
+  "merge_sha": "52d4af8225419dde0922593e2bf20c275825c1d6",
+  "deployment_id": "080ca2fd-0bf7-5b46-a7cd-908bc155b2a2",
+  "verified_host": "vitalemobilidade.com",
+  "http": 200,
+  "header_matches_deployment": true,
+  "browser_verified": true,
+  "search_first_ids": [
+    "v20_ultra_max",
+    "v9_max",
+    "vl20",
+    "v29_pro",
+    "v8_pro"
+  ],
+  "typed_query": "V8",
+  "typed_first_ids": [
+    "v8_pro",
+    "v8_ultra_s",
+    "v8_pro_s",
+    "v8_ultra",
+    "sabor_v8_pro",
+    "sabor_v8_pro_s"
+  ],
+  "database_writes_from_frontend_release": 0,
+  "limits": "Punctual public read/browser checks. The database cron migration is separate; no campaign/job receipt was audited."
+}

@@ -94,6 +94,16 @@ try:
                             env=env,text=True,capture_output=True)
     assert denied.returncode and "permission denied" in denied.stderr
     checks.append("managed permissions reproduced: SELECT only on cron.job, writes only through allowed API fixture")
+    # The current managed migrator reads its journal before executing SQL.
+    # That wrapper must fail closed rather than silently weaken isolation.
+    staged = (SQL / "forward.sql").read_text().replace("BEGIN;\n", "", 1)
+    staged = staged.rsplit("\nCOMMIT;", 1)[0]
+    denied = subprocess.run(psql + ["-U", "dispatch_fixture_operator", "-c",
+                            "BEGIN; SELECT 1; " + staged],
+                            env=env,text=True,capture_output=True)
+    assert denied.returncode and "must be called before any query" in denied.stderr
+    assert snapshot() == baseline
+    checks.append("current managed migrator wrapper reproduced: prior query rejects isolation; no job changes")
     apply("forward.sql")
     guarded = snapshot()
     for before, after in zip(baseline, guarded):

@@ -1,6 +1,6 @@
 # Banco e busca do Radar — 15/12/2026
 
-Estado: investigação somente leitura concluída com causa raiz indeterminada; autocomplete corrigido e validado localmente; proteção SQL preparada e ensaiada, ainda não aplicada. Base `902f22f`, mesmo projeto Lovable e Supabase integrado. O restart anterior restabeleceu o serviço. Não usar estatísticas reiniciadas às 17:54 UTC como prova histórica.
+**Estado final:** autocomplete corrigido, publicado e conferido no domínio. Causa raiz do travamento indeterminada por lacuna de telemetria histórica. Proteção SQL preparada/testada e autorizada, mas **não aplicada**: o executor oficial recusou ambas as alternativas seguras e reverteu integralmente. SQL **NO-GO para aplicação pelo executor atual**; os oito jobs permanecem originais. O banco segue operacional na Tiny. Não apresentar esta task como prevenção definitiva concluída.
 
 ## Busca do Radar
 
@@ -116,3 +116,32 @@ Revisão posterior da adaptação: Produto/CTO/Segurança/CX/PMO **Pass** no esc
 Deployment `080ca2fd-0bf7-5b46-a7cd-908bc155b2a2` solicitado após confirmar sincronização do SHA. O domínio levou alguns minutos para servir a nova implantação: o primeiro smoke ainda tinha o ID anterior e foi corretamente tratado como pendente. Header de produção passou a conter o novo ID; navegador real recarregado confirmou sugestões V20 Ultra Max, V9 Max, VL20, V29 Pro, V8 Pro no topo, iguais ao catálogo por relevância. Digitar “V8” manteve V8 Pro, V8 Ultra S, V8 Pro S antes de outros modelos correspondentes, em vez de priorizar Sabor por alfabética. Nenhum envio/favorito/CTA comercial foi acionado.
 
 A publicação do frontend está concluída. A restrição inicial da migration não desfez essa entrega; SQL operacional segue com verificação própria. Nenhum segundo deploy será feito por documentos ou pelo journal da proteção.
+
+## Bloqueio final da proteção SQL — 15:43 local
+
+A versão revisada foi encaminhada no pedido `umsg_01m9xfyjbcegraecbkh1sxznr3`. A ferramenta oficial retornou25001 — SET TRANSACTION ISOLATION LEVEL must be called before any query: a própria ferramenta consulta o journal na transação antes de executar o SQL. Sem opção de isolamento no início, não há como manter esta garantia por essa via. Recibo final do conector: 1 crédito; sem migrationID, arquivo, commit ou journal criado. Não houve terceira tentativa nem remoção da proteção contra concorrência.
+
+Leitura independente às18:43:09UTC (15:43 local) confirmou os oito comandos/digests/IDs/agendas/flags inalterados. Banco com20conexões e zero locks em espera;54execuções naturais nos10min anteriores, zero falhas. Isso confirma saúde pontual da operação preservada, não eficácia de uma proteção que não foi aplicada; não representa auditoria de recibos de mensagens/cobranças.
+
+O ensaio final reproduziu também o wrapper exato da limitação: BEGIN; SELECT1 antes do SQL autorizado causa o mesmo erro e deixa todos os jobs intactos. **12 verificações locais aprovadas**, incluindo controle de permissões, wrapper gerenciado, conflito real, timers10,026s/2,039s e rollback. Resultado em `final-sql-results.json`. Esses testes comprovam a contenção em uma transação suportada e a recusa segura no executor atual, não uma alteração de produção.
+
+Os testes iniciais não reproduziam duas restrições do executor gerenciado; ambas foram identificadas na aplicação e incorporadas ao ensaio. A autorização do responsável permanece válida para a proteção proposta, mas não concede permissões extras nem torna seguro ignorar concorrência. [Registro técnico para o provedor](sql/database-dispatch-guards-2026-12-15/PROVIDER_BLOCKER.md), preparado sem envio a terceiros, descreve a capacidade necessária e a lacuna do incidente original.
+
+Créditos do agente Lovable nesta investigação/ação: diagnóstico histórico1 + primeira tentativa2 + revisão1 = **4 créditos**, conforme metadados finais do conector. Não são as tarifas horárias de Cloud. Sem resize ou mudança do plano Tiny. O deploy do frontend não aplicou SQL e não foi repetido por causa desta recusa.
+
+## Gate final e condições de entrega
+
+| Perspectiva | Frontend publicado | Proteção em produção | Evidência / condição |
+| --- | --- | --- | --- |
+| Produto | Pass | Fail | Busca atende ao pedido; contenção autorizada ainda não está ativa |
+| CTO / Arquitetura | Pass | Fail | SSR/rank preservados; executor não oferece os locks/isolamento exigidos |
+| IA | N/A | N/A | Sem alteração de produto de IA ou replay |
+| Segurança | Pass | Pass | Recusas com rollback, nenhuma permissão ampliada, dados/configuração preservados |
+| UX/UI | Pass | N/A | Ordem e busca digitada corretas no domínio; SQL não muda interface |
+| CX / Operação | Pass | Fail | Operação atual saudável, porém prevenção adicional não implantada; sem disparos manuais |
+| Growth / CRO | Pass | N/A | Links/URLs/política de relevância mantidos; sem reivindicar receita |
+| PMO / QA | Pass | Fail | Frontend tem recibo e smoke; SQL carece de aplicação oficial bem-sucedida |
+
+Os Fail bloqueiam exclusivamente o release da contenção SQL; não foram contornados nem convertidos em consenso. Resultado: **frontend alterado, validado e publicado; investigação concluída com causa indeterminada; proteção preparada e bloqueada externamente**. Próxima ação depende de o provedor suportar transação oficial com isolamento definido antes das leituras, operação atômica de comparação de configuração ou aplicação interna autorizada com journal. Não há fundamento para declarar Small necessária ou prometer ausência de recorrência.
+
+Gate de fechamento no checkout consolidado `0cb82a2`: `pnpm --config.verify-deps-before-run=false validate` **Pass** (typecheck,71testes, build Cloudflare), `git diff --check` **Pass**. O ensaio SQL final12 também passou. Nenhum gate de build foi usado para considerar resolvida a recusa de aplicação SQL.
