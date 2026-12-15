@@ -8,17 +8,19 @@ import { getPublishedArticles } from "@/lib/editorial.functions";
 
 // Etapa 5 (rascunho): Home B2C. A Home legada de consultoria segue em src/pages/Index.tsx.
 export const Route = createFileRoute("/")({
-  // Leitura read-only: servidor devolve só os cards prontos; falha apenas omite os cards.
-  loader: async () => {
-    const [cards, articles, classifieds] = await Promise.all([
-      getHomeCards().catch(() => ({ ok: false as const })),
-      getPublishedArticles().catch(() => null),
-      memberPublicNavigationEnabled
-        ? getPublicBikeListings({ data: { limit: 3, offset: 0 } })
-        : { ok: true as const, items: [], total: 0 },
-    ]);
-    return { ...cards, articles: articles ?? [], classifieds };
-  },
+  // Deferred SSR: hero/navigation never wait for optional public data. Each
+  // section streams its server-rendered HTML as its own read settles.
+  loader: () => ({
+    cards: getHomeCards().catch(() => ({ ok: false as const })),
+    articles: getPublishedArticles().catch(() => null),
+    classifieds: memberPublicNavigationEnabled
+      ? getPublicBikeListings({ data: { limit: 3, offset: 0 } }).catch(() => ({
+          ok: false as const,
+          items: [],
+          total: 0,
+        }))
+      : Promise.resolve({ ok: true as const, items: [], total: 0 }),
+  }),
   head: () =>
     pageHead({
       path: "/",

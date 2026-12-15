@@ -1,8 +1,8 @@
 import { WosiBanner } from "@/components/site/WosiBanner";
 import { memberPublicNavigationEnabled } from "@/lib/member-accounts-feature";
 import { BikeClassifiedsSection } from "@/components/classifieds/BikeClassifiedsSection";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useLoaderData } from "@tanstack/react-router";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Await, Link, useLoaderData } from "@tanstack/react-router";
 import {
   ArrowRight,
   ChevronLeft,
@@ -435,9 +435,6 @@ function ArticlesBlock({ articles }: { articles: PublishedArticleSummary[] }) {
 
 const HomeB2C = () => {
   const data = useLoaderData({ from: "/" });
-  const ok = data?.ok === true;
-  const cards = ok ? data.cards : [];
-  const total = ok ? data.search.length : 0;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -445,19 +442,67 @@ const HomeB2C = () => {
       <main>
         <Hero />
         <Shortcuts />
-        <BikesRow cards={cards} />
+        <Suspense
+          fallback={
+            <HomeLoading
+              label="Carregando bikes monitoradas…"
+              className="responsive-container min-h-96 py-14"
+            />
+          }
+        >
+          <Await promise={data.cards}>
+            {(result) => <BikesRow cards={result.ok ? result.cards : []} />}
+          </Await>
+        </Suspense>
         <div className="responsive-container space-y-14 py-14">
           <WosiBanner />
           <div className="grid gap-5 lg:grid-cols-2">
-            <RadarPanel total={total} card={cards[0]} />
+            <Suspense
+              fallback={
+                <HomeLoading
+                  label="Carregando resumo do Radar…"
+                  className="min-h-80 rounded-3xl bg-surface p-8"
+                />
+              }
+            >
+              <Await promise={data.cards}>
+                {(result) => (
+                  <RadarPanel
+                    total={result.ok ? result.search.length : 0}
+                    card={result.ok ? result.cards[0] : undefined}
+                  />
+                )}
+              </Await>
+            </Suspense>
             <CalculatorPanel />
           </div>
-          <ArticlesBlock articles={data?.articles ?? []} />
+          <Suspense
+            fallback={
+              <HomeLoading label="Carregando artigos…" className="min-h-96" />
+            }
+          >
+            <Await promise={data.articles}>
+              {(articles) => <ArticlesBlock articles={articles ?? []} />}
+            </Await>
+          </Suspense>
           {memberPublicNavigationEnabled && (
-            <BikeClassifiedsSection
-              items={data.classifieds.items}
-              unavailable={!data.classifieds.ok}
-            />
+            <Suspense
+              fallback={
+                <HomeLoading
+                  label="Carregando bikes da comunidade…"
+                  className="min-h-80"
+                />
+              }
+            >
+              <Await promise={data.classifieds}>
+                {(classifieds) => (
+                  <BikeClassifiedsSection
+                    items={classifieds.items}
+                    unavailable={!classifieds.ok}
+                  />
+                )}
+              </Await>
+            </Suspense>
           )}
         </div>
       </main>
@@ -465,5 +510,19 @@ const HomeB2C = () => {
     </div>
   );
 };
+
+function HomeLoading({
+  label,
+  className,
+}: {
+  label: string;
+  className: string;
+}) {
+  return (
+    <div className={className} role="status">
+      <p className="text-sm text-muted-foreground">{label}</p>
+    </div>
+  );
+}
 
 export default HomeB2C;

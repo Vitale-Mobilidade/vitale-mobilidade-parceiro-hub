@@ -6,9 +6,10 @@ import { SiteFooter } from "./site-ui";
 import { ArticleView, type PublishedArticle } from "../editorial/ArticleView";
 
 const state = vi.hoisted(() => ({ path: "/radar" }));
-vi.mock("@tanstack/react-router", () => ({
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
-  useLoaderData: () => ({ footerVideos: [] }),
+  useLoaderData: () => ({ footerVideos: Promise.resolve([]) }),
   useRouterState: ({ select }: { select: (s: unknown) => unknown }) =>
     select({ location: { pathname: state.path } }),
 }));

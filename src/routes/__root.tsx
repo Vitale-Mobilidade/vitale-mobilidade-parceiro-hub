@@ -68,8 +68,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     /^\/links\/?$/.test(location.pathname) ||
     isOffersGroupLanding(location.pathname) ||
     isMemberPrivatePath(location.pathname)
-      ? { footerVideos: [] }
-      : safeVideos({ limit: 4 }).then((footerVideos) => ({ footerVideos })),
+        ? { footerVideos: Promise.resolve([]) }
+        : { footerVideos: safeVideos({ limit: 4 }) },
   beforeLoad: () => {
     // Salva a entrada antes de qualquer navegação cliente, incluindo até o Quiz.
     if (typeof window !== "undefined" && shouldCaptureQuizAttribution(window.location.pathname)) {
