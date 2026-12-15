@@ -1,0 +1,70 @@
+{
+  "captured_at": "2026-12-15T18:03:00Z",
+  "note": "Read-only baseline of eight dispatch jobs; capture time approximate, before any alteration.",
+  "jobs": [
+    {
+      "active": true,
+      "command": "select public.dispatch_youtube_editorial_tick('youtube-hourly');",
+      "command_digest": "5784b8605e500c664400822e557ab9a8",
+      "jobid": 6,
+      "jobname": "youtube-editorial-hourly",
+      "schedule": "12 * * * *"
+    },
+    {
+      "active": true,
+      "command": "select public.dispatch_youtube_editorial_tick('youtube-drain');",
+      "command_digest": "7ef139c16492453311434a9a62d30b8c",
+      "jobid": 7,
+      "jobname": "youtube-editorial-drain",
+      "schedule": "* * * * *"
+    },
+    {
+      "active": true,
+      "command": "select public.dispatch_price_alert_hotpipe();",
+      "command_digest": "1808a40f70678b5d1fe0e19f14cdb074",
+      "jobid": 8,
+      "jobname": "price-alert-hotpipe",
+      "schedule": "* * * * *"
+    },
+    {
+      "active": true,
+      "command": "SELECT public.newsletter_dispatch();",
+      "command_digest": "814fa69ad880ca66619f273ebcd7a00e",
+      "jobid": 9,
+      "jobname": "vitale-newsletter",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "active": true,
+      "command": "SELECT public.member_billing_dispatch();",
+      "command_digest": "f42239cf6c818a84babd02e71c86dd93",
+      "jobid": 10,
+      "jobname": "vitale-classifieds-billing",
+      "schedule": "* * * * *"
+    },
+    {
+      "active": true,
+      "command": "SELECT public.dispatch_podcast_tick();",
+      "command_digest": "a7447fc9c3eee6f5a61fd9b99f45237d",
+      "jobid": 11,
+      "jobname": "vitale-podcast-release",
+      "schedule": "0,10,15-19,22,30,40,45-49,52 * * * *"
+    },
+    {
+      "active": true,
+      "command": "SELECT public.dispatch_podcast_instagram_schedule();",
+      "command_digest": "aabedc6c8883ae081b2346e71120f35c",
+      "jobid": 12,
+      "jobname": "vitale-podcast-instagram-schedule",
+      "schedule": "* * * * *"
+    },
+    {
+      "active": true,
+      "command": "SELECT public.dispatch_instagram_single_tick();",
+      "command_digest": "2f136d546bfdffa15c704fedb247ad0b",
+      "jobid": 13,
+      "jobname": "vitale-instagram-single-morning",
+      "schedule": "* * * * *"
+    }
+  ]
+}

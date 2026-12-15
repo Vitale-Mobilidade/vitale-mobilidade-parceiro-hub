@@ -5,6 +5,9 @@ import type { RadarCatalogData } from "@/lib/radar-routes";
 
 vi.stubGlobal("React", React);
 vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => () => {},
+  useRouterState: ({ select }: { select: (state: { location: { searchStr: string } }) => unknown }) =>
+    select({ location: { searchStr: "" } }),
   Link: ({ to, children }: { to: string; children: React.ReactNode }) => React.createElement("a", { href: to }, children),
 }));
 vi.mock("@/lib/radar-base", () => ({ useRadarBase: () => "/radar" }));
@@ -13,7 +16,11 @@ vi.mock("@/components/site/site-ui", () => ({
   SectionHeading: ({ id, title }: { id: string; title: string }) => React.createElement("h2", { id }, title),
 }));
 vi.mock("@/components/radar/DailyPriceChart", () => ({ DailyPriceChart: () => null }));
-vi.mock("@/components/radar/BikeSearchCombobox", () => ({ BikeSearchCombobox: () => null }));
+vi.mock("@/components/radar/BikeSearchCombobox", () => ({
+  BikeSearchCombobox: ({ entries }: { entries: { id: string }[] }) => (
+    <output data-search-order={entries.map((entry) => entry.id).join(",")} />
+  ),
+}));
 vi.mock("@/components/radar/RadarBikeCard", () => ({
   RadarBikeCard: ({ entry }: { entry: { id: string } }) => React.createElement("article", { "data-bike": entry.id }),
 }));
@@ -34,6 +41,7 @@ function initial(available: boolean): RadarCatalogData {
 
 it("SSR já entrega catálogo e destaque na ordem de cliques com explicação acessível", () => {
   const html = renderToStaticMarkup(<Acompanhamento initial={initial(true)} />);
+  expect(html).toContain('data-search-order="z,a"');
   expect(html.indexOf('data-bike="z"')).toBeLessThan(html.indexOf('data-bike="a"'));
   expect(html).toContain('aria-describedby="radar-sort-help"');
   expect(html).toContain("bikes com mais cliques para ofertas nos últimos 30 dias");
@@ -43,6 +51,7 @@ it("SSR já entrega catálogo e destaque na ordem de cliques com explicação ac
 
 it("falha de ranking preserva catálogo A-Z, explica fallback e não inventa destaque", () => {
   const html = renderToStaticMarkup(<Acompanhamento initial={initial(false)} />);
+  expect(html).toContain('data-search-order="a,z"');
   expect(html.indexOf('data-bike="a"')).toBeLessThan(html.indexOf('data-bike="z"'));
   expect(html).toContain("A ordenação por cliques está indisponível");
   expect(html).not.toContain("Destaque do Radar");
