@@ -1,0 +1,756 @@
+{
+  "observed_date": "2026-12-15",
+  "health": {
+    "rows": [
+      {
+        "checked_at": "2026-12-15 17:59:12.462971+00",
+        "connections": [
+          {
+            "connections": 1,
+            "state": "active",
+            "wait_event": null,
+            "wait_event_type": null
+          },
+          {
+            "connections": 13,
+            "state": "idle",
+            "wait_event": "ClientRead",
+            "wait_event_type": "Client"
+          },
+          {
+            "connections": 2,
+            "state": null,
+            "wait_event": "Extension",
+            "wait_event_type": "Extension"
+          }
+        ],
+        "started_at": "2026-12-15 17:54:23.816213+00",
+        "waiting_locks": 0
+      }
+    ]
+  },
+  "cron_24h": {
+    "rows": [
+      {
+        "active": true,
+        "failed": 3,
+        "first_run": "2026-12-14 18:07:00.320851+00",
+        "jobid": 1,
+        "jobname": "sync-bike-catalog-hourly",
+        "last_run": "2026-12-15 17:07:00.000354+00",
+        "max_seconds": "37.551",
+        "runs": 24,
+        "schedule": "7 * * * *",
+        "startup_timeouts": 3,
+        "statement_timeouts": 0,
+        "unfinished": 0
+      },
+      {
+        "active": true,
+        "failed": 15,
+        "first_run": "2026-12-14 18:03:00.404045+00",
+        "jobid": 2,
+        "jobname": "bike-image-worker-15min",
+        "last_run": "2026-12-15 17:48:20.051717+00",
+        "max_seconds": "97.018",
+        "runs": 96,
+        "schedule": "3,18,33,48 * * * *",
+        "startup_timeouts": 15,
+        "statement_timeouts": 0,
+        "unfinished": 0
+      },
+      {
+        "active": true,
+        "failed": 17,
+        "first_run": "2026-12-14 18:08:00.285965+00",
+        "jobid": 3,
+        "jobname": "bike-profile-worker-15min",
+        "last_run": "2026-12-15 17:53:16.117431+00",
+        "max_seconds": "190.607",
+        "runs": 96,
+        "schedule": "8,23,38,53 * * * *",
+        "startup_timeouts": 17,
+        "statement_timeouts": 0,
+        "unfinished": 0
+      },
+      {
+        "active": true,
+        "failed": 4,
+        "first_run": "2026-12-14 18:12:00.573118+00",
+        "jobid": 6,
+        "jobname": "youtube-editorial-hourly",
+        "last_run": "2026-12-15 17:13:28.949678+00",
+        "max_seconds": "17.077",
+        "runs": 24,
+        "schedule": "12 * * * *",
+        "startup_timeouts": 4,
+        "statement_timeouts": 0,
+        "unfinished": 0
+      },
+      {
+        "active": true,
+        "failed": 255,
+        "first_run": "2026-12-14 18:00:00.527814+00",
+        "jobid": 7,
+        "jobname": "youtube-editorial-drain",
+        "last_run": "2026-12-15 17:59:00.247805+00",
+        "max_seconds": "411.495",
+        "runs": 1434,
+        "schedule": "* * * * *",
+        "startup_timeouts": 229,
+        "statement_timeouts": 26,
+        "unfinished": 0
+      },
+      {
+        "active": true,
+        "failed": 245,
+        "first_run": "2026-12-14 18:00:00.524395+00",
+        "jobid": 8,
+        "jobname": "price-alert-hotpipe",
+        "last_run": "2026-12-15 17:59:00.228613+00",
+        "max_seconds": "291.310",
+        "runs": 1437,
+        "schedule": "* * * * *",
+        "startup_timeouts": 245,
+        "statement_timeouts": 0,
+        "unfinished": 0
+      },
+      {
+        "active": true,
+        "failed": 53,
+        "first_run": "2026-12-14 18:00:00.526701+00",
+        "jobid": 9,
+        "jobname": "vitale-newsletter",
+        "last_run": "2026-12-15 17:55:00.217199+00",
+        "max_seconds": "202.067",
+        "runs": 288,
+        "schedule": "*/5 * * * *",
+        "startup_timeouts": 53,
+        "statement_timeouts": 0,
+        "unfinished": 0
+      },
+      {
+        "active": true,
+        "failed": 245,
+        "first_run": "2026-12-14 18:00:00.527278+00",
+        "jobid": 10,
+        "jobname": "vitale-classifieds-billing",
+        "last_run": "2026-12-15 17:59:00.241257+00",
+        "max_seconds": "292.443",
+        "runs": 1437,
+        "schedule": "* * * * *",
+        "startup_timeouts": 245,
+        "statement_timeouts": 0,
+        "unfinished": 0
+      },
+      {
+        "active": true,
+        "failed": 68,
+        "first_run": "2026-12-14 18:00:00.52501+00",
+        "jobid": 11,
+        "jobname": "vitale-podcast-release",
+        "last_run": "2026-12-15 17:53:16.117431+00",
+        "max_seconds": "218.655",
+        "runs": 384,
+        "schedule": "0,10,15-19,22,30,40,45-49,52 * * * *",
+        "startup_timeouts": 68,
+        "statement_timeouts": 0,
+        "unfinished": 0
+      },
+      {
+        "active": true,
+        "failed": 240,
+        "first_run": "2026-12-14 18:00:00.52559+00",
+        "jobid": 12,
+        "jobname": "vitale-podcast-instagram-schedule",
+        "last_run": "2026-12-15 17:59:00.229853+00",
+        "max_seconds": "292.046",
+        "runs": 1437,
+        "schedule": "* * * * *",
+        "startup_timeouts": 240,
+        "statement_timeouts": 0,
+        "unfinished": 0
+      },
+      {
+        "active": true,
+        "failed": 243,
+        "first_run": "2026-12-14 18:00:00.528382+00",
+        "jobid": 13,
+        "jobname": "vitale-instagram-single-morning",
+        "last_run": "2026-12-15 17:59:00.245094+00",
+        "max_seconds": "292.434",
+        "runs": 1437,
+        "schedule": "* * * * *",
+        "startup_timeouts": 243,
+        "statement_timeouts": 0,
+        "unfinished": 0
+      },
+      {
+        "active": false,
+        "failed": 0,
+        "first_run": null,
+        "jobid": 14,
+        "jobname": "vitale-instagram-single-midday-evening",
+        "last_run": null,
+        "max_seconds": null,
+        "runs": 0,
+        "schedule": "45 14,20 * * *",
+        "startup_timeouts": 0,
+        "statement_timeouts": 0,
+        "unfinished": 0
+      }
+    ]
+  },
+  "timeline": {
+    "rows": [
+      {
+        "failed": 0,
+        "hour": "2026-12-15 00:00:00+00",
+        "max_seconds": "5.74",
+        "runs": 338,
+        "startup_timeouts": 0,
+        "statement_timeouts": 0
+      },
+      {
+        "failed": 0,
+        "hour": "2026-12-15 01:00:00+00",
+        "max_seconds": "4.70",
+        "runs": 338,
+        "startup_timeouts": 0,
+        "statement_timeouts": 0
+      },
+      {
+        "failed": 0,
+        "hour": "2026-12-15 02:00:00+00",
+        "max_seconds": "5.55",
+        "runs": 338,
+        "startup_timeouts": 0,
+        "statement_timeouts": 0
+      },
+      {
+        "failed": 0,
+        "hour": "2026-12-15 03:00:00+00",
+        "max_seconds": "4.77",
+        "runs": 338,
+        "startup_timeouts": 0,
+        "statement_timeouts": 0
+      },
+      {
+        "failed": 0,
+        "hour": "2026-12-15 04:00:00+00",
+        "max_seconds": "2.75",
+        "runs": 338,
+        "startup_timeouts": 0,
+        "statement_timeouts": 0
+      },
+      {
+        "failed": 0,
+        "hour": "2026-12-15 05:00:00+00",
+        "max_seconds": "2.74",
+        "runs": 338,
+        "startup_timeouts": 0,
+        "statement_timeouts": 0
+      },
+      {
+        "failed": 0,
+        "hour": "2026-12-15 06:00:00+00",
+        "max_seconds": "3.69",
+        "runs": 338,
+        "startup_timeouts": 0,
+        "statement_timeouts": 0
+      },
+      {
+        "failed": 0,
+        "hour": "2026-12-15 07:00:00+00",
+        "max_seconds": "1.65",
+        "runs": 338,
+        "startup_timeouts": 0,
+        "statement_timeouts": 0
+      },
+      {
+        "failed": 0,
+        "hour": "2026-12-15 08:00:00+00",
+        "max_seconds": "4.19",
+        "runs": 338,
+        "startup_timeouts": 0,
+        "statement_timeouts": 0
+      },
+      {
+        "failed": 0,
+        "hour": "2026-12-15 09:00:00+00",
+        "max_seconds": "1.70",
+        "runs": 338,
+        "startup_timeouts": 0,
+        "statement_timeouts": 0
+      },
+      {
+        "failed": 0,
+        "hour": "2026-12-15 10:00:00+00",
+        "max_seconds": "3.61",
+        "runs": 338,
+        "startup_timeouts": 0,
+        "statement_timeouts": 0
+      },
+      {
+        "failed": 0,
+        "hour": "2026-12-15 11:00:00+00",
+        "max_seconds": "3.28",
+        "runs": 338,
+        "startup_timeouts": 0,
+        "statement_timeouts": 0
+      },
+      {
+        "failed": 0,
+        "hour": "2026-12-15 12:00:00+00",
+        "max_seconds": "5.05",
+        "runs": 338,
+        "startup_timeouts": 0,
+        "statement_timeouts": 0
+      },
+      {
+        "failed": 0,
+        "hour": "2026-12-15 13:00:00+00",
+        "max_seconds": "1.80",
+        "runs": 338,
+        "startup_timeouts": 0,
+        "statement_timeouts": 0
+      },
+      {
+        "failed": 0,
+        "hour": "2026-12-15 14:00:00+00",
+        "max_seconds": "4.56",
+        "runs": 338,
+        "startup_timeouts": 0,
+        "statement_timeouts": 0
+      },
+      {
+        "failed": 165,
+        "hour": "2026-12-15 15:00:00+00",
+        "max_seconds": "411.50",
+        "runs": 337,
+        "startup_timeouts": 159,
+        "statement_timeouts": 6
+      },
+      {
+        "failed": 296,
+        "hour": "2026-12-15 16:00:00+00",
+        "max_seconds": "195.45",
+        "runs": 339,
+        "startup_timeouts": 291,
+        "statement_timeouts": 5
+      },
+      {
+        "failed": 259,
+        "hour": "2026-12-15 17:00:00+00",
+        "max_seconds": "260.68",
+        "runs": 320,
+        "startup_timeouts": 254,
+        "statement_timeouts": 5
+      }
+    ]
+  },
+  "onset": {
+    "rows": [
+      {
+        "end_time": "2026-12-15 15:25:48.975693+00",
+        "jobid": 8,
+        "jobname": "price-alert-hotpipe",
+        "outcome": "job startup timeout",
+        "seconds": "48.975",
+        "start_time": "2026-12-15 15:25:00.000635+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:25:49.007923+00",
+        "jobid": 12,
+        "jobname": "vitale-podcast-instagram-schedule",
+        "outcome": "job startup timeout",
+        "seconds": "49.007",
+        "start_time": "2026-12-15 15:25:00.000635+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:25:49.031934+00",
+        "jobid": 13,
+        "jobname": "vitale-instagram-single-morning",
+        "outcome": "job startup timeout",
+        "seconds": "49.031",
+        "start_time": "2026-12-15 15:25:00.000635+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:25:49.03983+00",
+        "jobid": 9,
+        "jobname": "vitale-newsletter",
+        "outcome": "job startup timeout",
+        "seconds": "49.039",
+        "start_time": "2026-12-15 15:25:00.000635+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:25:49.047825+00",
+        "jobid": 10,
+        "jobname": "vitale-classifieds-billing",
+        "outcome": "job startup timeout",
+        "seconds": "49.047",
+        "start_time": "2026-12-15 15:25:00.000635+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:25:50.063642+00",
+        "jobid": 7,
+        "jobname": "youtube-editorial-drain",
+        "outcome": "job startup timeout",
+        "seconds": "50.063",
+        "start_time": "2026-12-15 15:25:00.000635+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:28:26.282128+00",
+        "jobid": 8,
+        "jobname": "price-alert-hotpipe",
+        "outcome": "job startup timeout",
+        "seconds": "146.282",
+        "start_time": "2026-12-15 15:26:00.000201+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:28:26.966289+00",
+        "jobid": 12,
+        "jobname": "vitale-podcast-instagram-schedule",
+        "outcome": "job startup timeout",
+        "seconds": "146.966",
+        "start_time": "2026-12-15 15:26:00.000201+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:28:27.222222+00",
+        "jobid": 13,
+        "jobname": "vitale-instagram-single-morning",
+        "outcome": "job startup timeout",
+        "seconds": "147.222",
+        "start_time": "2026-12-15 15:26:00.000201+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:28:27.722157+00",
+        "jobid": 10,
+        "jobname": "vitale-classifieds-billing",
+        "outcome": "job startup timeout",
+        "seconds": "147.722",
+        "start_time": "2026-12-15 15:26:00.000201+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:28:27.958027+00",
+        "jobid": 7,
+        "jobname": "youtube-editorial-drain",
+        "outcome": "job startup timeout",
+        "seconds": "147.958",
+        "start_time": "2026-12-15 15:26:00.000201+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:28:41.537188+00",
+        "jobid": 8,
+        "jobname": "price-alert-hotpipe",
+        "outcome": "job startup timeout",
+        "seconds": "13.571",
+        "start_time": "2026-12-15 15:28:27.966149+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:28:43.201283+00",
+        "jobid": 12,
+        "jobname": "vitale-podcast-instagram-schedule",
+        "outcome": "job startup timeout",
+        "seconds": "15.235",
+        "start_time": "2026-12-15 15:28:27.966149+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:28:43.381324+00",
+        "jobid": 13,
+        "jobname": "vitale-instagram-single-morning",
+        "outcome": "job startup timeout",
+        "seconds": "15.415",
+        "start_time": "2026-12-15 15:28:27.966149+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:28:43.389274+00",
+        "jobid": 10,
+        "jobname": "vitale-classifieds-billing",
+        "outcome": "job startup timeout",
+        "seconds": "15.423",
+        "start_time": "2026-12-15 15:28:27.966149+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:28:43.397247+00",
+        "jobid": 7,
+        "jobname": "youtube-editorial-drain",
+        "outcome": "job startup timeout",
+        "seconds": "15.431",
+        "start_time": "2026-12-15 15:28:27.966149+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:28:53.40694+00",
+        "jobid": 8,
+        "jobname": "price-alert-hotpipe",
+        "outcome": "job startup timeout",
+        "seconds": "10.002",
+        "start_time": "2026-12-15 15:28:43.405198+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:28:53.628796+00",
+        "jobid": 12,
+        "jobname": "vitale-podcast-instagram-schedule",
+        "outcome": "job startup timeout",
+        "seconds": "10.224",
+        "start_time": "2026-12-15 15:28:43.405198+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:28:53.67678+00",
+        "jobid": 13,
+        "jobname": "vitale-instagram-single-morning",
+        "outcome": "job startup timeout",
+        "seconds": "10.272",
+        "start_time": "2026-12-15 15:28:43.405198+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:28:53.684772+00",
+        "jobid": 10,
+        "jobname": "vitale-classifieds-billing",
+        "outcome": "job startup timeout",
+        "seconds": "10.280",
+        "start_time": "2026-12-15 15:28:43.405198+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:28:53.692707+00",
+        "jobid": 7,
+        "jobname": "youtube-editorial-drain",
+        "outcome": "job startup timeout",
+        "seconds": "10.288",
+        "start_time": "2026-12-15 15:28:43.405198+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:29:16.991336+00",
+        "jobid": 8,
+        "jobname": "price-alert-hotpipe",
+        "outcome": "succeeded",
+        "seconds": "14.863",
+        "start_time": "2026-12-15 15:29:02.128095+00",
+        "status": "succeeded"
+      },
+      {
+        "end_time": "2026-12-15 15:29:17.207466+00",
+        "jobid": 13,
+        "jobname": "vitale-instagram-single-morning",
+        "outcome": "succeeded",
+        "seconds": "15.071",
+        "start_time": "2026-12-15 15:29:02.136058+00",
+        "status": "succeeded"
+      },
+      {
+        "end_time": "2026-12-15 15:29:16.999462+00",
+        "jobid": 10,
+        "jobname": "vitale-classifieds-billing",
+        "outcome": "succeeded",
+        "seconds": "14.855",
+        "start_time": "2026-12-15 15:29:02.144055+00",
+        "status": "succeeded"
+      },
+      {
+        "end_time": "2026-12-15 15:35:53.647391+00",
+        "jobid": 7,
+        "jobname": "youtube-editorial-drain",
+        "outcome": "statement timeout",
+        "seconds": "411.495",
+        "start_time": "2026-12-15 15:29:02.1521+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:30:10.935921+00",
+        "jobid": 10,
+        "jobname": "vitale-classifieds-billing",
+        "outcome": "job startup timeout",
+        "seconds": "10.936",
+        "start_time": "2026-12-15 15:30:00.000388+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:30:10.764017+00",
+        "jobid": 11,
+        "jobname": "vitale-podcast-release",
+        "outcome": "job startup timeout",
+        "seconds": "10.764",
+        "start_time": "2026-12-15 15:30:00.000388+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:30:10.771998+00",
+        "jobid": 12,
+        "jobname": "vitale-podcast-instagram-schedule",
+        "outcome": "job startup timeout",
+        "seconds": "10.772",
+        "start_time": "2026-12-15 15:30:00.000388+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:30:10.780021+00",
+        "jobid": 13,
+        "jobname": "vitale-instagram-single-morning",
+        "outcome": "job startup timeout",
+        "seconds": "10.780",
+        "start_time": "2026-12-15 15:30:00.000388+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:30:10.78805+00",
+        "jobid": 9,
+        "jobname": "vitale-newsletter",
+        "outcome": "job startup timeout",
+        "seconds": "10.788",
+        "start_time": "2026-12-15 15:30:00.000388+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:30:10.756112+00",
+        "jobid": 8,
+        "jobname": "price-alert-hotpipe",
+        "outcome": "job startup timeout",
+        "seconds": "10.756",
+        "start_time": "2026-12-15 15:30:00.000388+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:35:51.311368+00",
+        "jobid": 8,
+        "jobname": "price-alert-hotpipe",
+        "outcome": "job startup timeout",
+        "seconds": "291.310",
+        "start_time": "2026-12-15 15:31:00.000996+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:35:52.443516+00",
+        "jobid": 10,
+        "jobname": "vitale-classifieds-billing",
+        "outcome": "job startup timeout",
+        "seconds": "292.443",
+        "start_time": "2026-12-15 15:31:00.000996+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:35:52.435268+00",
+        "jobid": 13,
+        "jobname": "vitale-instagram-single-morning",
+        "outcome": "job startup timeout",
+        "seconds": "292.434",
+        "start_time": "2026-12-15 15:31:00.000996+00",
+        "status": "failed"
+      },
+      {
+        "end_time": "2026-12-15 15:35:52.047294+00",
+        "jobid": 12,
+        "jobname": "vitale-podcast-instagram-schedule",
+        "outcome": "job startup timeout",
+        "seconds": "292.046",
+        "start_time": "2026-12-15 15:31:00.000996+00",
+        "status": "failed"
+      }
+    ]
+  },
+  "queue": {
+    "rows": [
+      {
+        "queued_requests": 0,
+        "recent_responses": [
+          {
+            "responses": 16,
+            "status_code": 200,
+            "timed_out": false
+          }
+        ]
+      }
+    ]
+  },
+  "settings": {
+    "rows": [
+      {
+        "name": "cron.max_running_jobs",
+        "setting": "32",
+        "source": "default",
+        "unit": null
+      },
+      {
+        "name": "cron.use_background_workers",
+        "setting": "off",
+        "source": "default",
+        "unit": null
+      },
+      {
+        "name": "idle_in_transaction_session_timeout",
+        "setting": "900000",
+        "source": "database",
+        "unit": "ms"
+      },
+      {
+        "name": "lock_timeout",
+        "setting": "0",
+        "source": "default",
+        "unit": "ms"
+      },
+      {
+        "name": "max_connections",
+        "setting": "60",
+        "source": "configuration file",
+        "unit": null
+      },
+      {
+        "name": "shared_buffers",
+        "setting": "28672",
+        "source": "configuration file",
+        "unit": "8kB"
+      },
+      {
+        "name": "statement_timeout",
+        "setting": "120000",
+        "source": "configuration file",
+        "unit": "ms"
+      },
+      {
+        "name": "superuser_reserved_connections",
+        "setting": "3",
+        "source": "default",
+        "unit": null
+      },
+      {
+        "name": "work_mem",
+        "setting": "2184",
+        "source": "configuration file",
+        "unit": "kB"
+      }
+    ]
+  },
+  "provider": {
+    "request": {
+      "message_id": "umsg_01m9xdwq4fe19rjra4wa001w4d",
+      "thread_id": "main",
+      "status": "accepted",
+      "editor_url": "https://lovable.dev/projects/638f4032-8ff8-45dd-b03b-e69c0c064154",
+      "preview_url": "https://id-preview--638f4032-8ff8-45dd-b03b-e69c0c064154.lovable.app"
+    },
+    "status": "completed",
+    "cost_credits": 1,
+    "findings": "Internal historical sources returned no logs before restart. UI retained limited earlier logs without blocker/plan metadata. No confirmed root cause."
+  },
+  "stats_limit": "pg_stat_statements begins after restart; not evidence of historical cause."
+}

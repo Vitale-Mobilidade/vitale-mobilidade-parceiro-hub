@@ -1,0 +1,15 @@
+{
+  "postgres": "postgres (PostgreSQL) 17.11 (Homebrew)",
+  "passed": [
+    "configuration only; schedules, IDs, flags and unrelated job preserved",
+    "forward idempotent",
+    "healthy dispatch commits once with session-local 10s/2s settings",
+    "real statement timeout: 10.010s; earlier enqueue rolled back",
+    "real lock timeout: 2.013s",
+    "exact rollback and idempotent rollback",
+    "forward rejects late drift atomically",
+    "forward rejects missing job atomically",
+    "rollback rejects concurrent drift atomically"
+  ],
+  "external_calls": 0
+}

@@ -79,6 +79,7 @@ const Acompanhamento = ({ initial }: { initial: RadarCatalogData }) => {
   }, []);
 
   const entries = useMemo(() => buildRadarEntries(bikes ?? [], "all"), [bikes]);
+  const relevantEntries = useMemo(() => sortEntries(entries, "relevance"), [entries]);
   const categories = useMemo(() => [...new Set(entries.map(e => e.category).filter((c): c is string => Boolean(c)))].sort((a, b) => a.localeCompare(b, "pt-BR")), [entries]);
   const highlights = useMemo(() => buildHighlights(entries), [entries]);
   const summary = useMemo(() => buildSummary(entries), [entries]);
@@ -100,7 +101,7 @@ const Acompanhamento = ({ initial }: { initial: RadarCatalogData }) => {
     return dates.length ? dates.sort()[0] : null;
   }, [entries]);
 
-   const featured = useMemo(() => initial.ok && initial.relevanceAvailable ? sortEntries(entries, "relevance")[0] ?? null : null, [entries, initial]);
+   const featured = initial.ok && initial.relevanceAvailable ? relevantEntries[0] ?? null : null;
 
   const toggleChip = (next: ChipKey) => { setCategory(""); setChip((prev) => prev === next ? null : next); };
 
@@ -137,7 +138,7 @@ const Acompanhamento = ({ initial }: { initial: RadarCatalogData }) => {
           <div className="grid gap-4 rounded-2xl bg-card p-4 shadow-xl ring-1 ring-line md:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:items-end">
               <div className="max-w-xl text-foreground">
                 <BikeSearchCombobox
-                  entries={entries}
+                  entries={relevantEntries}
                   loading={false}
                   query={query}
                   onQueryChange={setQuery}
