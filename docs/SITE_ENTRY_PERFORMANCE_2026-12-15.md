@@ -1,6 +1,6 @@
 # Entrada do site — diagnóstico e otimização de 15/12/2026
 
-**Estado atual:** frontend publicado e conferido em produção; incidente do backend permanece aberto, com restart da própria Tiny proposto e ainda não autorizado.
+**Estado atual:** frontend publicado; restart único da mesma Tiny concluído e recuperação conferida em produção em 15/12/2026 às 14:57 (America/Maceio). Home, Radar, detalhe, Conteúdos e Quiz responderam 200 com conteúdo real. Não houve upgrade para Small.
 
 ## Contexto e evidência inicial
 
@@ -121,3 +121,55 @@ Decisão das oito perspectivas: Produto/UX/Growth aprovam publicar a mitigação
 Revisão final do frontend: Produto/Arquitetura/Segurança/UX/CX/Growth/PMO **Pass** para o escopo publicado, IA **N/A**, com as provas de build/streaming/produção acima. O incidente de backend é uma pendência existente não resolvida pelo patch, explicitamente comunicada; o release não é apresentado como conclusão de toda a recuperação.
 
 Gate de fechamento reexecutado após sincronizar os commits automáticos posteriores: `pnpm --config.verify-deps-before-run=false validate` **Pass** (typecheck,71 testes e build); `git diff --check` **Pass**. Não houve segunda publicação por causa da atualização documental ou do código automático de preview.
+
+## Recuperação autorizada — restart da Tiny
+
+O responsável respondeu **“pode”** à proposta específica de reiniciar a Tiny, após informar motivo, impacto, risco médio, custo, validações e ausência de rollback do restart. Autorização limitada a uma tentativa de restart oficial da própria instância; não autoriza resize, mudança de tarifa, pause/resume alternativo, migrations/RLS, dados, reprocessamentos, mensagens ou novo deploy. Classificação **estrutural/operacional**, pois afeta temporariamente o backend existente.
+
+### Revisão prévia e decisão do restart
+
+| Perspectiva | Impacto | Risco | Dependências | Recomendação |
+| --- | --- | --- | --- | --- |
+| Produto | Recuperar dados do Radar e jornadas existentes | Indisponibilidade breve sem garantia de recuperação | Recibo real e smoke de consultas | Prosseguir com autorização atual |
+| CTO | Reinício oficial da mesma Tiny | Conexões/transações interrompidas; problema persistir | Ferramenta oficial, status e health após restart | Uma tentativa, sem alternativa automática |
+| IA | Sem alteração de IA de produto | Diagnóstico virar geração/reprocessamento | Limitar ferramenta ao restart/health | N/A no produto; não acionar pipelines |
+| Segurança | Mesmas configurações, chaves e políticas | Requisições interrompidas | Não modificar dados, RLS, secrets ou acesso | Prosseguir com escopo limitado |
+| UX/UI | Recuperar carregamento de dados | Estado temporário de indisponibilidade | Preservar feedback e status HTTP atuais | Prosseguir, verificar retorno real |
+| CX/Operação | Retomar backend existente | Jobs em andamento interrompidos, resultados incertos | Idempotência existente; nenhum replay/manual send | Prosseguir sem reprocessar operações |
+| Growth/CRO | Recuperar Radar/artigos e respostas públicas | 503 continuar até estabilizar | Conferir status/conteúdo reais, sem fabricar 200 | Prosseguir condicionado ao smoke |
+| PMO/QA | Executar ação aprovada e verificar | Declarar sucesso apenas por solicitação aceita | Recibo/status terminal, health, consultas e rotas | Prosseguir; não repetir se falhar |
+
+Trade-off: interrupção breve autorizada frente à falha persistente já observada; não há aumento de plano como efeito colateral. Aceite: recibo de restart concluído, instância Tiny preservada, comunicação auth→banco saudável e consultas públicas reais de volta. O frontend publicado permanece o mesmo. Rollback: restart não tem desfazer; preservar dados/configuração e escalar ao provedor se a tentativa falhar. Pedido operacional encaminhado ao Lovable: `umsg_01m9xd5vrzej5amm9cezmqr36p`, thread main; aguardar resultado na mesma tarefa.
+
+### Conclusão do restart e verificação independente
+
+O Lovable concluiu a tarefa com status `completed`: restart aceito às 17:49 UTC e backend saudável às 17:56 UTC (14:56 em America/Maceio). Uma única operação, mesma Tiny, sem resize/pausa. Health do provedor: auth→banco 1.645 ms, auth 149 ms, banco 161 ms, memória 63%, disco 41%, conexões 16/60, clientes do pool 31/200; nenhum alerta de esgotamento nas últimas 48 h. A tarefa consumiu **1 crédito Lovable**; não houve mudança da tarifa da instância. Recibo resumido em `artifacts/site-entry-performance/restart-receipt.json`.
+
+Conferência independente: `SELECT now(), pg_size_pretty(pg_database_size(current_database()))` voltou a responder pela conexão integrada, às 17:57 UTC, retornando banco de **411 MB**. Este valor é tamanho do banco PostgreSQL, distinto de memória RAM e do percentual de disco informado pelo provedor.
+
+| Página | HTTP | Primeiro HTML | Resposta completa |
+| --- | --- | --- | --- |
+| Home | 200 | 0,741 s | 1,399 s |
+| Radar | 200 | 1,839 s | 3,723 s |
+| Radar / V9 Max | 200 | 1,940 s | 2,529 s |
+| Conteúdos | 200 | 1,820 s | 2,421 s |
+| Quiz | 200 | 2,564 s | 2,839 s |
+
+GETs públicos limitados, sem teste de carga; tempos pontuais, não LCP de campo nem garantia permanente. Evidência em `artifacts/site-entry-performance/restart-production-results.json`. O HTML contém bikes/preços reais no Radar e na Home, detalhe da V9 Max e links de artigos no índice. Navegador real confirmou Radar com histórico, preços, 48 modelos registrados e 35 ofertas monitoradas; filtro “Até R$ 5.000” selecionou 3 bikes correspondentes. Não houve escrita nem interação com alertas, favoritos, newsletter ou ofertas externas.
+
+Não houve nova mudança de código, commit automático Lovable ou segundo deploy no restart: origin/main permaneceu `00cf1b2`. O `pnpm validate` já aprovado após a última mudança de código continua aplicável; sem repetir suíte idêntica para uma operação de infraestrutura. O teste necessário desta etapa foi health, SQL e smoke público. Os registros de incidente aberto acima são históricos e ficam superados por esta recuperação verificada.
+
+### Revisão pós-operação pelas oito perspectivas
+
+| Perspectiva | Status | Evidência / limite |
+| --- | --- | --- |
+| Produto | Pass | Jornadas públicas alvo voltaram com dados reais; nenhum escopo comercial alterado |
+| CTO / Arquitetura | Pass | Restart único terminal, Tiny preservada, health e SQL recuperados; causa raiz de travamento ainda não isolada |
+| IA | N/A | Nenhum modelo, prompt ou pipeline de produto alterado |
+| Segurança | Pass | Sem schema/RLS/secrets/configuração ou escrita manual de dados; somente leituras de verificação |
+| UX/UI | Pass | Radar renderizado com preços/histórico e filtro funcionando em navegador real |
+| CX / Operação | Pass | Backend restabelecido; nenhum replay, envio ou declaração sobre recibos de campanhas/jobs não auditados |
+| Growth / CRO | Pass | Rotas públicas 200 e conteúdo SSR, sem alteração de URLs ou links afiliados |
+| PMO / QA | Pass | Autorização, recibo, custo real, gate anterior e smoke independente documentados |
+
+**Decisão consolidada: recuperação confirmada e entrega autorizada concluída.** A evidência atual não justifica tratar upgrade para Small como requisito para resolver este incidente. Não foi demonstrado esgotamento de capacidade; se houver recorrência, será necessário medir carga/locks/queries antes de escolher a próxima ação. Não há alteração a reverter nesta etapa; nenhum risco material novo ficou sem mitigação.

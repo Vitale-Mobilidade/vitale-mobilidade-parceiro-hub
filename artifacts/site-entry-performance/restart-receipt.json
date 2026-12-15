@@ -1,0 +1,25 @@
+{
+  "project_id": "638f4032-8ff8-45dd-b03b-e69c0c064154",
+  "request_id": "umsg_01m9xd5vrzej5amm9cezmqr36p",
+  "provider_response_status": "completed",
+  "cost_credits": 1,
+  "operation": "one official restart, same Tiny",
+  "requested_at": "2026-12-15T17:49:34Z",
+  "provider_reported_healthy_at": "2026-12-15T17:56:00Z",
+  "provider_report": {
+    "size": "Tiny",
+    "auth_to_database_ms": 1645,
+    "auth_ms": 149,
+    "database_ms": 161,
+    "memory_percent": 63,
+    "disk_percent": 41,
+    "connections": "16/60",
+    "pool_clients": "31/200",
+    "alerts_48h": false
+  },
+  "independent_sql": {
+    "checked_at": "2026-12-15T17:57:00.937708Z",
+    "database_size": "411 MB"
+  },
+  "limits": "Provider final report, followed by independent read-only SQL and public route/browser checks. No resize, migrations, job replay, messages or second deployment."
+}

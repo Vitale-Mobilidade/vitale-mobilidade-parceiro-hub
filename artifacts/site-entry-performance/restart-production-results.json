@@ -1,0 +1,55 @@
+{
+  "checked_at": "2026-12-15T17:57:06.675982+00:00",
+  "results": [
+    {
+      "path": "/",
+      "status": 200,
+      "ttfb": 0.741468,
+      "total": 1.398553,
+      "bytes": 263336,
+      "exit": 0,
+      "error": "",
+      "file": "/tmp/vitale-recovered-home.html"
+    },
+    {
+      "path": "/radar",
+      "status": 200,
+      "ttfb": 1.838857,
+      "total": 3.72291,
+      "bytes": 858172,
+      "exit": 0,
+      "error": "",
+      "file": "/tmp/vitale-recovered-radar.html"
+    },
+    {
+      "path": "/radar/v9_max",
+      "status": 200,
+      "ttfb": 1.940467,
+      "total": 2.528574,
+      "bytes": 370537,
+      "exit": 0,
+      "error": "",
+      "file": "/tmp/vitale-recovered-radar-v9_max.html"
+    },
+    {
+      "path": "/conteudos",
+      "status": 200,
+      "ttfb": 1.820311,
+      "total": 2.420662,
+      "bytes": 590067,
+      "exit": 0,
+      "error": "",
+      "file": "/tmp/vitale-recovered-conteudos.html"
+    },
+    {
+      "path": "/quiz",
+      "status": 200,
+      "ttfb": 2.564419,
+      "total": 2.838715,
+      "bytes": 148852,
+      "exit": 0,
+      "error": "",
+      "file": "/tmp/vitale-recovered-quiz.html"
+    }
+  ]
+}
