@@ -1,5 +1,8 @@
 # Ajuste estrito da Home e navegação
 
+# Incidente atual do banco — 15/12/2026
+- [x] Diagnóstico somente leitura concluído; menor recuperação proposta, sem executá-la.
+
 # Authorized Instagram anonymous funnel staging — 22 November 20:29 UTC
 - [x] Exact base 4477a20 verified; supplied patch integrated mechanically, no generated route tree edits.
 - [x] Proportional private-schema/aggregate snapshot recorded; 21 /links views, new objects absent, existing DDL/ACL recoverable from base.
