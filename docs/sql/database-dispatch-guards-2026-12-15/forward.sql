@@ -1,9 +1,9 @@
 -- STAGED ONLY. Apply through the official migration tool after explicit authorization.
 -- Restores/preserves job identity, schedule, active flag and the exact dispatch call.
 BEGIN;
+SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
 SET LOCAL statement_timeout = '10s';
 SET LOCAL lock_timeout = '2s';
-LOCK TABLE cron.job IN SHARE ROW EXCLUSIVE MODE;
 DO $guard$
 DECLARE
   expected record;

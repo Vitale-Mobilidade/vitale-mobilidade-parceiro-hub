@@ -1,0 +1,17 @@
+{
+  "postgres": "postgres (PostgreSQL) 17.11 (Homebrew)",
+  "passed": [
+    "managed permissions reproduced: SELECT only on cron.job, writes only through allowed API fixture",
+    "configuration only; schedules, IDs, flags and unrelated job preserved",
+    "forward idempotent",
+    "healthy dispatch commits once with session-local 10s/2s settings",
+    "real statement timeout: 10.023s; earlier enqueue rolled back",
+    "real lock timeout: 2.026s",
+    "exact rollback and idempotent rollback",
+    "real concurrent writer preserved; stale SERIALIZABLE config update rejects atomically including earlier rows",
+    "forward rejects late drift atomically",
+    "forward rejects missing job atomically",
+    "rollback rejects concurrent drift atomically"
+  ],
+  "external_calls": 0
+}
