@@ -85,3 +85,34 @@ Backup proporcional do escopo: `baseline.json` registra os oito comandos/IDs/age
 | PMO / QA | Pass | Pass | 32 testes + gate71/build; nove verificações SQL e documentação; aplicação externa separada |
 
 Decisão: GO para release do frontend autorizado na thread, com rollback por revert dos dois arquivos de implementação/teste. GO local para a contenção; autorização específica de produção é a etapa restante, pois altera configuração cron no banco integrado. Nenhuma publicação de frontend executa os SQL staged em docs. A contenção não impede um host congelado, falta de recursos ou falha de conexão anterior à execução; não constitui prova de correção da causa raiz.
+
+## Aplicação autorizada e ajuste para permissões gerenciadas
+
+O responsável aprovou explicitamente “Aplicar proteção SQL”. A primeira tentativa oficial retornou 42501/permission denied for table job, antes de qualquer alteração; sem migration criada/journal alterado. Pedido `umsg_01m9xffew8e43a7npbdyesyg58`, custo final do conector 2 créditos. A ferramenta reportou rollback integral e nenhum commit. Leitura independente confirmou usuário postgres com SELECT, sem UPDATE direto em cron.job; pg_cron1.6.4 disponibiliza cron.alter_job por API C, que verifica ownership e efetua update interno com a autoridade da extensão. Portanto o LOCK de tabela exigia permissão que o ambiente não concede ao operador.
+
+Revisão adicional antes do ajuste local, no mesmo escopo autorizado:
+
+| Perspectiva | Impacto, risco e dependência | Decisão |
+| --- | --- | --- |
+| Produto | Mesmos oito jobs e limites; nenhum objetivo novo | Prosseguir |
+| CTO | Usar SERIALIZABLE no momento da configuração em vez de LOCK direto; abortar se snapshot ficar obsoleto | Condicionado a conflito real de dois clientes e API oficial |
+| IA | Nenhum pipeline/modelo/replay muda | N/A |
+| Segurança | Nenhum GRANT, role, owner ou bypass novo; operador usa só API permitida | Condicionado a fixture sem UPDATE direto e falha fechada |
+| UX/UI | Nenhum código visual alterado nesta adaptação | N/A |
+| CX | Manter horários/flags/contrato e snapshot; sem execução manual dos jobs | Prosseguir |
+| Growth | Busca e afiliados já publicados ficam intactos | N/A |
+| PMO/QA | Não repetir o SQL rejeitado; versão revisada precisa teste e recibo oficial | Prosseguir no mesmo escopo autorizado |
+
+Trade-off: a transação de configuração pode falhar com erro de serialização se alguém modificar um job simultaneamente; essa falha é preferível a sobrescrever a edição. Não há retry automático. Implementar SET TRANSACTION ISOLATION LEVEL SERIALIZABLE no começo da transação, antes de qualquer leitura, nos scripts forward e rollback; a execução normal dos jobs continua com a mesma semântica anterior. Se o executor oficial não aceitar mudar o isolamento antes de ler, parar sem enfraquecer a garantia. A autorização vigente cobre os mesmos limites/rotinas; não autoriza ampliar permissões.
+
+Ensaio revisado: 11 verificações passaram no PostgreSQL17.11, agora aplicando forward/rollback como operador com SELECT em cron.job e execução apenas da API fixture. O LOCK direto foi explicitamente recusado no teste, reproduzindo o problema observado. Um segundo cliente alterou o último job entre leitura e update: o erro de serialização preservou a edição concorrente e desfez todas as sete alterações anteriores. Timer real 10,023 s, lock 2,026 s, rollback/idempotência/drift mantidos. A API fixture usa SECURITY DEFINER para simular a atualização interna com autoridade da extensão; a extensão real usa API C, não uma função nova criada por esta task. Código pg_cron1.6.4 inspecionado; jobs alvo são do usuário postgres. Evidência em `managed-permission-sql-results.json`.
+
+Revisão posterior da adaptação: Produto/CTO/Segurança/CX/PMO **Pass** no escopo local revisado (mesmos contratos, proteção de concorrência provada e sem permissão nova); IA/UX/Growth **N/A** nesta adaptação SQL, pois não muda modelos/interface/afiliados. A validação de produção continua pendente do recibo oficial e da leitura independente.
+
+## Publicação da busca — confirmada
+
+[PR183](https://github.com/Vitale-Mobilidade/vitale-mobilidade-parceiro-hub/pull/183) integrada às18:21:54UTC, merge `52d4af8225419dde0922593e2bf20c275825c1d6`. Netlify preview passou; Vercel continua com falha já observada antes e não é o hosting operacional. Gate Cloudflare local passou.
+
+Deployment `080ca2fd-0bf7-5b46-a7cd-908bc155b2a2` solicitado após confirmar sincronização do SHA. O domínio levou alguns minutos para servir a nova implantação: o primeiro smoke ainda tinha o ID anterior e foi corretamente tratado como pendente. Header de produção passou a conter o novo ID; navegador real recarregado confirmou sugestões V20 Ultra Max, V9 Max, VL20, V29 Pro, V8 Pro no topo, iguais ao catálogo por relevância. Digitar “V8” manteve V8 Pro, V8 Ultra S, V8 Pro S antes de outros modelos correspondentes, em vez de priorizar Sabor por alfabética. Nenhum envio/favorito/CTA comercial foi acionado.
+
+A publicação do frontend está concluída. A restrição inicial da migration não desfez essa entrega; SQL operacional segue com verificação própria. Nenhum segundo deploy será feito por documentos ou pelo journal da proteção.
