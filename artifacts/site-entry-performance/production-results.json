@@ -1,0 +1,29 @@
+[
+  {
+    "path": "/",
+    "status": 200,
+    "ttfb_s": 0.992981,
+    "total_s": 6.654622,
+    "stream_loading_present": true,
+    "hero_present": true,
+    "new_deployment": true
+  },
+  {
+    "path": "/radar",
+    "status": 503,
+    "ttfb_s": 6.747895,
+    "total_s": 6.768456,
+    "stream_loading_present": false,
+    "hero_present": false,
+    "new_deployment": false
+  },
+  {
+    "path": "/ferramentas",
+    "status": 200,
+    "ttfb_s": 0.758236,
+    "total_s": 5.623354,
+    "stream_loading_present": false,
+    "hero_present": false,
+    "new_deployment": true
+  }
+]

@@ -1,5 +1,7 @@
 # Entrada do site — diagnóstico e otimização de 15/12/2026
 
+**Estado atual:** frontend publicado e conferido em produção; incidente do backend permanece aberto, com restart da própria Tiny proposto e ainda não autorizado.
+
 ## Contexto e evidência inicial
 
 Projeto operacional: Lovable `638f4032-8ff8-45dd-b03b-e69c0c064154`, GitHub `Vitale-Mobilidade/vitale-mobilidade-parceiro-hub`. Base local isolada: `ff0f8ef`; o checkout de referência não é substituto do projeto ativo.
@@ -104,3 +106,18 @@ Nova checagem antes do release: Home200/TTFB7,077s, Radar503/7,086s, Conteúdos5
 Inspeção read-only em More > Developer > Logs revelou evidência concreta no PostgreSQL: múltiplos `canceling statement due to statement timeout`; crons8/10/12/13 com `job startup timeout`; esperas de ShareLock em transações e dispatchers demorando cerca de17,4s. Isso confirma degradação generalizada do backend, incluindo rotinas e páginas públicas, sem demonstrar isoladamente falta de RAM, disco cheio ou um único SQL culpado. Não foram alterados crons, dados ou políticas; não houve reprocessamento/envio de mensagens. Logs de servidor corroboram aborts nas RPCs públicas de catálogo, artigos e vídeos.
 
 Decisão das oito perspectivas: Produto/UX/Growth aprovam publicar a mitigação de entrada já validada; Arquitetura e CX mantêm a recuperação do banco como incidente separado e proíbem declarar Radar recuperado só pelo deploy; Segurança mantém as fronteiras e a ausência de writes; IA é N/A; PMO/QA aprovam release do frontend com autorização atual, diff conhecido, os testes existentes aplicáveis e rollback por revert do patch, mantendo o incidente em aberto até prova de recuperação. Nenhum risco material novo ficou sem mitigação. O próximo registro deve incluir PR/commit, implantação e smoke real; se o banco permanecer falhando, reportar explicitamente a pendência operacional.
+
+
+## Publicação concluída e condição atual
+
+- [PR182](https://github.com/Vitale-Mobilidade/vitale-mobilidade-parceiro-hub/pull/182) integrada em15/12/2026 às17:43UTC; merge `1ba0f0ec8bc43ebb7eb89aac79592dc14788c537`.
+- Lovable sincronizou esse SHA antes da publicação. Deployment `a3042ef1-cf8e-53f9-b5e7-d08c69f4fe4f`; UI confirmou **Your website was updated**. O header real `x-deployment-id` em vitalemobilidade.com corresponde à implantação; Home contém os fallbacks de streaming publicados.
+- Smoke real: Home200/TTFB0,993s/total6,655s, Ferramentas200/TTFB0,758s/total5,623s. O total ainda espera o encerramento dos blocos de dados; o HTML inicial é entregue antes disso. Radar continua503/6,748s, coerente com o incidente de banco; não declarar corrigida a disponibilidade de dados. Resultados brutos em `artifacts/site-entry-performance/production-results.json`.
+- Preview Netlify da PR182 passou. Vercel falhou também na PR181 anterior e não é o hosting operacional escolhido; não foi alterado. O gate local Cloudflare e o release Lovable possuem evidência própria.
+- Uma rodada curta de diagnóstico interno Lovable consumiu **2 créditos**. Metadados: Tiny ativa/não pausada; probes isoladas de autenticação157ms e banco55ms, mas **autenticação→banco falhou por timeout**. Métricas de CPU/RAM/IO/espaço/conexões/reinícios indisponíveis e sem alertas de esgotamento48h. Isso não comprova falta de capacidade. A ferramenta interna oferece restart da instância atual como menor tentativa de recuperação, com alguns minutos de interrupção e sem resize ou alteração da tarifa Tiny; não foi executado. A ferramenta não informa cobrança específica do restart.
+- Apesar de solicitado somente diagnóstico, o agente Lovable gravou um registro em `roadmap.md` (`c461a10`) e salvou uma atualização automática de `previewAuthStorage.ts` (`29f5618`). O diff foi inspecionado: IDs do broker passam a usar crypto e respostas exigem a origem e a janela pai. São commits posteriores à implantação; **não foram republicados por esta task**. Não restaurar o arquivo gerado manualmente nem confundir esses commits com recuperação do banco.
+- Situação de entrega: frontend **alterado, validado e publicado**. Backend **incidente operacional confirmado**, com recuperação ainda pendente. Não houve resize, schema/RLS, pausa/restart, mudança de jobs ou envio manual de mensagens. A autorização de publicação foi cumprida; a próxima ação de infraestrutura pede autorização específica conforme guardrails.
+
+Revisão final do frontend: Produto/Arquitetura/Segurança/UX/CX/Growth/PMO **Pass** para o escopo publicado, IA **N/A**, com as provas de build/streaming/produção acima. O incidente de backend é uma pendência existente não resolvida pelo patch, explicitamente comunicada; o release não é apresentado como conclusão de toda a recuperação.
+
+Gate de fechamento reexecutado após sincronizar os commits automáticos posteriores: `pnpm --config.verify-deps-before-run=false validate` **Pass** (typecheck,71 testes e build); `git diff --check` **Pass**. Não houve segunda publicação por causa da atualização documental ou do código automático de preview.
