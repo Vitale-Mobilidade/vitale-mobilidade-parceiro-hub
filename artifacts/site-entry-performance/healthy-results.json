@@ -1,0 +1,11 @@
+{
+  "status": 200,
+  "ttfb_s": 0.130391,
+  "total_s": 1.338188,
+  "server_rendered": {
+    "Encontre a bike elétrica": true,
+    "Bike SSR de teste": true,
+    "Artigo SSR de teste": true,
+    "Vídeo SSR de teste": true
+  }
+}

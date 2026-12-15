@@ -5,9 +5,14 @@ import {
   memberPublicNavigationEnabled,
 } from "@/lib/member-accounts-feature";
 import { externalLinkProps } from "@/lib/external-link";
-import { useState, type ReactNode } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 import { bikeImageFallback } from "@/lib/bike-catalog";
-import { useLoaderData, useRouterState, Link } from "@tanstack/react-router";
+import {
+  Await,
+  useLoaderData,
+  useRouterState,
+  Link,
+} from "@tanstack/react-router";
 import { Bike, Menu, Youtube } from "lucide-react";
 import { CLASSIFICATION_LABEL, type Classification } from "@/lib/price-tracker";
 import { OffersBanner } from "@/components/site/DecisionBanners";
@@ -203,7 +208,43 @@ export function SiteFooter({ showNewsletter = true }: { showNewsletter?: boolean
             <div className="max-w-xl"><p className="flex items-center gap-2 text-sm font-bold text-red-700"><Youtube aria-hidden="true" /> VITALE NO YOUTUBE</p><h2 id="footer-youtube" className="mt-3 text-2xl font-bold text-ink">A conversa continua no canal</h2><p className="mt-2 text-muted-foreground">Testes na prática, comparativos e boas histórias sobre bikes elétricas. A Vitale Mobilidade é um canal no YouTube — e este é o nosso hub.</p></div>
             <a href={YOUTUBE_SUBSCRIBE} {...externalLinkProps(YOUTUBE_SUBSCRIBE)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-red-700 px-5 py-3 font-bold text-white hover:bg-red-800"><Youtube aria-hidden="true" /> Inscreva-se no YouTube</a>
           </div>
-          {footerVideos.length > 0 && <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{footerVideos.map((video) => <a key={video.videoId} href={video.url} {...externalLinkProps(video.url)} className="rounded-xl border border-line overflow-hidden hover:border-action"><img src={video.thumbnail} alt="" width={320} height={180} loading="lazy" decoding="async" className="aspect-video w-full object-cover" /><p className="p-4 text-sm font-semibold leading-relaxed text-ink">{video.title}</p></a>)}</div>}
+              <Suspense
+                fallback={
+                  <div className="mt-7 min-h-64" role="status">
+                    <span className="sr-only">Carregando vídeos do canal…</span>
+                  </div>
+                }
+              >
+                <Await promise={footerVideos}>
+                  {(videos) =>
+                    videos.length > 0 && (
+                      <div className="mt-7 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                        {videos.map((video) => (
+                          <a
+                            key={video.videoId}
+                            href={video.url}
+                            {...externalLinkProps(video.url)}
+                            className="rounded-xl border border-line overflow-hidden hover:border-action"
+                          >
+                            <img
+                              src={video.thumbnail}
+                              alt=""
+                              width={320}
+                              height={180}
+                              loading="lazy"
+                              decoding="async"
+                              className="aspect-video w-full object-cover"
+                            />
+                            <p className="p-4 text-sm font-semibold leading-relaxed text-ink">
+                              {video.title}
+                            </p>
+                          </a>
+                        ))}
+                      </div>
+                    )
+                  }
+                </Await>
+              </Suspense>
           <a href="/videos" className="mt-5 inline-flex min-h-11 items-center font-semibold text-action underline underline-offset-4">Ver todos os vídeos →</a>
         </div>
       </section>

@@ -1,0 +1,22 @@
+[
+  {
+    "path": "/",
+    "status": 200,
+    "ttfb_s": 0.144183,
+    "total_s": 6.135721,
+    "hero_present": true,
+    "invented_fixture_price": false,
+    "retry_after": false,
+    "no_store": false
+  },
+  {
+    "path": "/radar",
+    "status": 503,
+    "ttfb_s": 6.184427,
+    "total_s": 6.184917,
+    "hero_present": false,
+    "invented_fixture_price": false,
+    "retry_after": true,
+    "no_store": true
+  }
+]
