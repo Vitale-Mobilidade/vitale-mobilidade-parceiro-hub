@@ -34,7 +34,7 @@ function scheduleLabel(draft: NewsletterDraft, enabled: boolean, now: Date) {
   const slot = `${day} às 06h30 · São Paulo`;
   switch (newsletterSchedule(draft, enabled, now).status) {
     case "scheduled":
-      return `Agendada para ${slot} · ${draft.approved_revision === draft.revision ? "aprovação manual" : "aprovação automática"}`;
+      return `Agendada para ${slot} · ${draft.approved_revision === draft.revision ? "aprovação manual" : draft.content.composition === "source_digest" ? "fontes publicadas · validação automática" : "aprovação automática"}`;
     case "in_window":
       return `Janela de envio aberta · aguardando processamento · ${slot}`;
     case "held":

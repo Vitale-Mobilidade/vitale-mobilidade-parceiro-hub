@@ -62,6 +62,7 @@ const item = z.object({
   bullets: z.array(z.string().trim().min(10).max(180)).max(3).optional(),
 });
 export const newsletterSchema = z.object({
+  composition: z.literal("source_digest").optional(),
   subject: z
     .string()
     .trim()

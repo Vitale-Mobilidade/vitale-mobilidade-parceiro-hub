@@ -24,7 +24,10 @@ import {
   fetchPublishedIndex,
   fetchPublishedArticle,
 } from "./editorial-repository.server";
-import { fetchTrackerSplit, fetchRankedTrackerSplit } from "./radar-repository.server";
+import {
+  fetchTrackerSplit,
+  fetchRankedTrackerSplit,
+} from "./radar-repository.server";
 import { offerClickPriority } from "../../supabase/functions/_shared/bike-relevance";
 import { fetchVideoCatalog } from "./video-catalog.server";
 import { fetchBikeCatalogFromDb } from "./bikes-repository.server";
@@ -50,6 +53,11 @@ import {
 } from "./newsletter-curation";
 import { newsletterTranscripts } from "./newsletter-transcripts.server";
 import { sourceNewsletterFallback } from "./newsletter-fallback";
+import {
+  newsletterSourceDigest,
+  assertNewsletterSourceDigest,
+  newsletterDeliveryMode,
+} from "./newsletter-source-digest";
 import { createHash } from "node:crypto";
 export async function automaticNewsletter(
   weekday: number,
@@ -57,7 +65,7 @@ export async function automaticNewsletter(
   previousEditions: NewsletterContent[] = [],
   editionNumber = 1,
   onDiagnostic?: (event: NewsletterWriterDiagnostic) => void,
-  mode: "agent" | "fallback" = "agent",
+  mode: "agent" | "fallback" | "source_digest" = "agent",
   direction?: NewsletterEditorialDirection,
 ): Promise<{
   content: NewsletterContent;
@@ -70,7 +78,13 @@ export async function automaticNewsletter(
     fetchVideoCatalog(),
     fetchBikeCatalogFromDb(),
   ]);
-  if (!articles?.length || !radar.ok || !radar.data.relevanceAvailable || !videos.length || !catalog?.length)
+  if (
+    !articles?.length ||
+    !radar.ok ||
+    !radar.data.relevanceAvailable ||
+    !videos.length ||
+    !catalog?.length
+  )
     throw new Error("newsletter_sources_unavailable");
   const activeIds = new Set(
     (radar.data.active as { id: string }[]).map((b) => b.id),
@@ -79,12 +93,22 @@ export async function automaticNewsletter(
     candidate: Parameters<typeof newsletterCandidateHasOffers>[0],
   ) => newsletterCandidateHasOffers(candidate, catalog, activeIds);
   const memory = newsletterMemory(previousEditions, articles, videos, catalog);
-  const ranks = new Map((radar.data.active as { id: string; offerClickRank30d?: number | null }[])
-    .map((b) => [b.id, b.offerClickRank30d]));
-  const audience = (candidate: Parameters<typeof newsletterCandidateBikeIds>[0]) => {
-    const values = newsletterCandidateBikeIds(candidate, catalog).map((id) => offerClickPriority(ranks.get(id)));
+  const ranks = new Map(
+    (
+      radar.data.active as { id: string; offerClickRank30d?: number | null }[]
+    ).map((b) => [b.id, b.offerClickRank30d]),
+  );
+  const audience = (
+    candidate: Parameters<typeof newsletterCandidateBikeIds>[0],
+  ) => {
+    const values = newsletterCandidateBikeIds(candidate, catalog).map((id) =>
+      offerClickPriority(ranks.get(id)),
+    );
     const rank = Math.min(...values);
-    return { ...candidate, offerClickRank30d: Number.isFinite(rank) ? rank : null };
+    return {
+      ...candidate,
+      offerClickRank30d: Number.isFinite(rank) ? rank : null,
+    };
   };
   const usedSources = await newsletterUsedSources(
     previousEditions,
@@ -96,10 +120,18 @@ export async function automaticNewsletter(
         (a) =>
           !a.newsletterUsed && newsletterReaderTopic(a.title) && eligible(a),
       )
-      .map((a) => ({ ...a, ...audience(a), bikeIds: newsletterCandidateBikeIds(a, catalog) })),
+      .map((a) => ({
+        ...a,
+        ...audience(a),
+        bikeIds: newsletterCandidateBikeIds(a, catalog),
+      })),
     videos
       .filter((v) => newsletterReaderTopic(v.title) && eligible(v))
-      .map((v) => ({ ...v, ...audience(v), bikeIds: newsletterCandidateBikeIds(v, catalog) }))
+      .map((v) => ({
+        ...v,
+        ...audience(v),
+        bikeIds: newsletterCandidateBikeIds(v, catalog),
+      }))
       .filter(
         (v) =>
           !previousEditions.some((p) =>
@@ -137,7 +169,13 @@ export async function automaticNewsletter(
     ...pickedVideos.flatMap((v) => v.bikeIds),
     ...pickedArticles.flatMap((a) => a.bikeIds),
   ];
-  const bikes = (radar.data.active as { id: string; name: string; offerClickRank30d?: number | null }[]).filter(
+  const bikes = (
+    radar.data.active as {
+      id: string;
+      name: string;
+      offerClickRank30d?: number | null;
+    }[]
+  ).filter(
     (b) =>
       typeof b.id === "string" &&
       /^[a-z0-9_]+$/.test(b.id) &&
@@ -154,7 +192,7 @@ export async function automaticNewsletter(
   const details = catalog.find((c) => c.bikeId === bike.id);
   if (!details) throw new Error("newsletter_sources_unavailable");
   const transcripts =
-    mode === "fallback"
+    mode !== "agent"
       ? new Map<string, string>()
       : await newsletterTranscripts([
           ...fullArticles.flatMap((a) => (a ? [a.videoId] : [])),
@@ -214,7 +252,7 @@ export async function automaticNewsletter(
     .update(JSON.stringify([sources, drops]))
     .digest("hex");
   const draft =
-    mode === "fallback"
+    mode !== "agent"
       ? sourceNewsletterFallback(sources)
       : await writeNewsletter(
           sources,
@@ -324,6 +362,8 @@ export async function automaticNewsletter(
       ...enrich(`video-${i}`),
     })),
   };
+  if (mode === "source_digest")
+    content = newsletterSourceDigest(content, sources);
   validateNewsletterSelection(
     content,
     previousEditions,
@@ -372,7 +412,9 @@ export async function validateScheduledNewsletter(
     history,
     fetchPublishedArticle,
   );
-  const currentSources = content.sourceVideoIds ?? [
+  const currentSources = (content.composition === "source_digest"
+    ? undefined
+    : content.sourceVideoIds) ?? [
     ...(
       await Promise.all(
         content.articles.map((a) =>
@@ -389,6 +431,14 @@ export async function validateScheduledNewsletter(
         new URL(v.url).pathname.split("/").pop()!,
     ),
   ];
+  if (
+    content.composition === "source_digest" &&
+    content.sourceVideoIds &&
+    (new Set(currentSources).size !== currentSources.length ||
+      JSON.stringify([...content.sourceVideoIds].sort()) !==
+        JSON.stringify([...currentSources].sort()))
+  )
+    throw new Error("newsletter_digest_source_mismatch");
   if (currentSources.some((id) => usedSources.has(id)))
     throw new Error("newsletter_source_already_used");
   validateNewsletterSelection(content, history, articles, videos, catalog);
@@ -421,6 +471,32 @@ export async function validateNewsletterCurrentOffers(
   ]);
   if (!radar.ok || !catalog?.length || !articles || !videos?.length)
     throw new Error("newsletter_sources_unavailable");
+  if (newsletterDeliveryMode(content, mode) === "source_digest") {
+    const sourceArticles = content.articles.map((item, i) => {
+      const source = articles.find(
+        (a) => item.url === `https://vitalemobilidade.com/conteudos/${a.slug}`,
+      );
+      if (!source) throw new Error("newsletter_digest_source_missing");
+      return {
+        id: `article-${i}`,
+        title: source.title,
+        publishedSummary: source.summary,
+      };
+    });
+    const sourceVideos = content.videos.map((item, i) => {
+      const source = videos.find((v) => v.url === item.url);
+      if (!source) throw new Error("newsletter_digest_source_missing");
+      return { id: `video-${i}`, title: source.title };
+    });
+    const bikeId = new URL(content.bike.url).pathname.split("/").pop();
+    const bike = catalog.find((b) => b.bikeId === bikeId);
+    if (!bike) throw new Error("newsletter_digest_source_missing");
+    assertNewsletterSourceDigest(content, [
+      ...sourceArticles,
+      { id: "bike", title: bike.name, publishedSummary: bike.description },
+      ...sourceVideos,
+    ]);
+  }
   const activeIds = new Set(
     (radar.data.active as { id: string }[]).map((b) => b.id),
   );

@@ -1,9 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Stateful database test doubles exercise persistence, filters and CAS. */
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import proof from "../../artifacts/newsletter-agent-refined-proof.json";
 import { newsletterTestDb } from "@/test/helpers/newsletter-db";
 const writer = vi.hoisted(() => vi.fn());
-vi.mock("./newsletter-sources.server", () => ({ automaticNewsletter: writer }));
+const validateDigest = vi.hoisted(() => vi.fn());
+vi.mock("./newsletter-sources.server", () => ({
+  automaticNewsletter: writer,
+  validateScheduledNewsletter: validateDigest,
+}));
+beforeEach(() => validateDigest.mockResolvedValue(undefined));
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("./newsletter-alert.server", async (original) => ({
   ...(await original<typeof import("./newsletter-alert.server")>()),
@@ -63,9 +68,10 @@ it("persists evidence validation issues when no independent review could run", a
     "article-0: evidence inválida; copiar a frase literal da fonte",
   ]);
   await run(f.db, new Date("2026-10-18T13:31:00Z"));
-  expect(writer.mock.calls.at(-1)?.[6].feedback).toEqual([
-    "article-0: evidence inválida; copiar a frase literal da fonte",
-  ]);
+  expect(
+    writer.mock.calls.filter((c: any[]) => c[5] === "agent").at(-1)?.[6]
+      .feedback,
+  ).toEqual(["article-0: evidence inválida; copiar a frase literal da fonte"]);
 });
 it("resumes with persisted reviewer feedback and never pays more than twice across restarts", async () => {
   const f = newsletterTestDb();
@@ -412,4 +418,135 @@ it("still escalates contingency when the sending window prevents another attempt
     day,
     "newsletter_editorial_approval_required",
   );
+});
+
+const futureDay = "2026-12-21",
+  futureNow = new Date("2026-12-20T12:00:00Z");
+const digest = {
+  content: { ...proof.content, composition: "source_digest" },
+  fingerprint: "validated-digest",
+};
+const futureRun = (db: any, time = futureNow) =>
+  prepareNewsletterDraft(db, futureDay, 1, "tok", [], 4, false, time);
+
+it("automatically replaces two rejected writer runs with a validated source digest and never rewrites it on restart", async () => {
+  const f = newsletterTestDb();
+  writer.mockImplementation(async (...args: any[]) => {
+    if (args[5] === "fallback") return simple;
+    if (args[5] === "source_digest") return digest;
+    throw new Error("newsletter_writer_review_failed");
+  });
+  expect(await futureRun(f.db)).toMatchObject({ preparationRetry: true });
+  expect(
+    await futureRun(f.db, new Date(futureNow.getTime() + 31 * 60_000)),
+  ).toMatchObject({ ok: true, sourceDigest: true, fallback: false });
+  expect(writer.mock.calls.filter((c: any[]) => c[5] === "agent")).toHaveLength(
+    2,
+  );
+  expect(validateDigest).toHaveBeenCalledWith(
+    digest.content,
+    [],
+    "source_digest",
+  );
+  expect(f.tables.newsletter_drafts[0]).toMatchObject({
+    generation_mode: "fallback",
+    revision: 2,
+    content: digest.content,
+  });
+  expect(f.tables.newsletter_preparations[0].next_attempt_at).toBeNull();
+  writer.mockClear();
+  await futureRun(f.db, new Date(futureNow.getTime() + 62 * 60_000));
+  expect(writer).not.toHaveBeenCalled();
+  expect(notify).not.toHaveBeenCalled();
+});
+
+it.each([402, 429, 503])(
+  "uses a free source digest when the gateway returns %s, preserving the actual paid attempt ledger",
+  async (status) => {
+    const f = newsletterTestDb();
+    writer.mockImplementation(async (...args: any[]) => {
+      if (args[5] === "fallback") return simple;
+      if (args[5] === "source_digest") return digest;
+      const code =
+        status === 402
+          ? "newsletter_writer_budget_limit"
+          : status === 429
+            ? "newsletter_writer_rate_limited"
+            : "newsletter_writer_gateway_failed";
+      args[4]({ stage: "error", attempt: 0, code, gateway: { status } });
+      throw new Error(code);
+    });
+    expect(await futureRun(f.db)).toMatchObject({
+      ok: true,
+      sourceDigest: true,
+    });
+    expect(
+      writer.mock.calls.filter((c: any[]) => c[5] === "agent"),
+    ).toHaveLength(1);
+    const attempts = f.tables.editorial_audit_logs.filter(
+      (r: any) => r.action === "newsletter_preparation_attempt",
+    );
+    expect(attempts[0].detail.outcome).toBe(
+      status === 503 ? "failed" : "gateway_rejected",
+    );
+    expect(attempts[0].detail.gateway.status).toBe(status);
+    expect(notify).not.toHaveBeenCalled();
+  },
+);
+
+it("retains source failure, backoff and paid budget across restart, then recovers without another model call", async () => {
+  const f = newsletterTestDb({
+    newsletter_drafts: [
+      {
+        id: "draft",
+        edition_day: futureDay,
+        revision: 1,
+        edited_by: null,
+        generation_mode: "fallback",
+        content: simple.content,
+      },
+    ],
+    newsletter_preparations: [{ edition_day: futureDay, attempts: 2 }],
+  });
+  writer.mockRejectedValueOnce(new Error("newsletter_sources_unavailable"));
+  expect(await futureRun(f.db)).toMatchObject({
+    ok: false,
+    preparationRetry: true,
+  });
+  expect(writer).toHaveBeenCalledTimes(1);
+  expect(writer.mock.calls[0][5]).toBe("source_digest");
+  writer.mockClear();
+  await futureRun(f.db, new Date(futureNow.getTime() + 5 * 60_000));
+  expect(writer).not.toHaveBeenCalled();
+  writer.mockResolvedValue(digest);
+  expect(
+    await futureRun(f.db, new Date(futureNow.getTime() + 31 * 60_000)),
+  ).toMatchObject({ ok: true, sourceDigest: true });
+  expect(writer).toHaveBeenCalledTimes(1);
+  expect(writer.mock.calls[0][5]).toBe("source_digest");
+});
+
+it("never saves a source digest rejected by current source or offer validation", async () => {
+  const f = newsletterTestDb({
+    newsletter_drafts: [
+      {
+        id: "draft",
+        edition_day: futureDay,
+        revision: 1,
+        edited_by: null,
+        generation_mode: "fallback",
+        content: simple.content,
+      },
+    ],
+    newsletter_preparations: [{ edition_day: futureDay, attempts: 2 }],
+  });
+  writer.mockResolvedValue(digest);
+  validateDigest.mockRejectedValue(new Error("newsletter_source_already_used"));
+  expect(await futureRun(f.db)).toMatchObject({
+    ok: false,
+    preparationRetry: true,
+  });
+  expect(f.tables.newsletter_drafts[0].revision).toBe(1);
+  expect(f.tables.newsletter_drafts[0].content).toEqual(simple.content);
+  expect(notify).toHaveBeenCalled();
 });
