@@ -1,4 +1,8 @@
 import { createHash } from "node:crypto";
+import {
+  newsletterDeliveryMode,
+  newsletterSourceDigestEnabled,
+} from "./newsletter-source-digest";
 import { notifyNewsletterError } from "./newsletter-alert.server";
 import {
   assertNewsletterEditorial,
@@ -462,16 +466,31 @@ export async function newsletterTick(request: Request): Promise<Response> {
     if (!s.enabled) return Response.json({ ok: true, enabled: false });
     if (s.retry_until && Date.parse(s.retry_until) > Date.now())
       return Response.json({ ok: true, waiting: true });
-    const resend = provider();
-    // Requests from a disabled/misconfigured project cannot claim or send.
-    await resend.verifySender(s.from_email);
     const submitted = ((await must(
       db
         .from("newsletter_campaigns")
         .select("id,edition_day,segment,status,payload,resend_id")
         .eq("status", "submitted"),
     )) ?? []) as Campaign[];
+    // No provider traffic for an idle tick or a completed edition. Preparation
+    // and campaign formation use local/source data; only transport needs Resend.
+    let resend: ResendNewsletter | undefined;
+    const transport = async () => {
+      if (resend) return resend;
+      resend = provider();
+      await resend.verifySender(s.from_email);
+      if (/^resend_(network|429|5\d\d)$/.test(s.last_error ?? ""))
+        await must(
+          db
+            .from("newsletter_settings")
+            .update({ last_error: null, retry_until: null })
+            .eq("singleton", true)
+            .eq("last_error", s.last_error),
+        );
+      return resend;
+    };
     for (const c of submitted) {
+      const resend = await transport();
       const remote = await resend.call<{ status: string; sent_at?: string }>(
         `/broadcasts/${c.resend_id}`,
       );
@@ -502,6 +521,7 @@ export async function newsletterTick(request: Request): Promise<Response> {
         .limit(1),
     )) ?? []) as Campaign[];
     if (unfinished.length) {
+      const resend = await transport();
       const campaign = unfinished[0];
       if (campaign.manual_send_until) {
         if (
@@ -575,7 +595,14 @@ export async function newsletterTick(request: Request): Promise<Response> {
         .eq("edition_day", window.day)
         .maybeSingle(),
     );
-    if (!draft) {
+    if (
+      !draft ||
+      (newsletterSourceDigestEnabled(window.day) &&
+        draft.generation_mode === "fallback" &&
+        draft.content?.composition !== "source_digest" &&
+        draft.approved_revision !== draft.revision &&
+        !draft.schedule_hold)
+    ) {
       editorialPhase = true;
       const history = await newsletterHistory(db, window.day);
       const number = await must(db.rpc("newsletter_next_edition_number"));
@@ -608,15 +635,19 @@ export async function newsletterTick(request: Request): Promise<Response> {
     )
       return Response.json({ ok: true, due: false });
     const content = newsletterDraftContentSchema.parse(draft.content);
-    const mode = approved ? "human" : draft.generation_mode;
+    const mode = newsletterDeliveryMode(
+      content,
+      approved ? "human" : draft.generation_mode,
+    );
     assertNewsletterEditorial(content, mode);
     let edition: { content: NewsletterContent; fingerprint: string } = {
       content: approved ? draft.content : content,
       fingerprint: draft.fingerprint,
     };
-    const recovered = approved
-      ? null
-      : await recoverNewsletterAvailability(content);
+    const recovered =
+      approved || mode === "source_digest"
+        ? null
+        : await recoverNewsletterAvailability(content);
     if (recovered?.changed) {
       await notifyNewsletterError(
         db,
@@ -669,7 +700,7 @@ export async function newsletterTick(request: Request): Promise<Response> {
           p_segment: group,
           p_payload: {
             content: edition.content,
-            generationMode: approved ? "human" : "agent",
+            generationMode: mode,
             ...(approved ? { approvedRevision: draft.revision } : {}),
           },
           p_fingerprint: edition.fingerprint,

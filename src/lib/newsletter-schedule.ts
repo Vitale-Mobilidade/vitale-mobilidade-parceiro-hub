@@ -10,13 +10,14 @@ type Draft = Pick<
   | "revision"
   | "manual_send_until"
   | "schedule_hold"
->;
+> & { content?: { composition?: string } };
 
 export function newsletterDraftApproved(draft: Draft) {
   return (
     !!draft.fingerprint &&
     (draft.approved_revision === draft.revision ||
-      draft.generation_mode === "agent")
+      draft.generation_mode === "agent" ||
+      draft.content?.composition === "source_digest")
   );
 }
 

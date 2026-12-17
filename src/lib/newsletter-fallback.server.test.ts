@@ -40,9 +40,13 @@ vi.mock("./newsletter-writer.server", () => ({
 import {
   automaticNewsletter,
   validateNewsletterCurrentOffers,
+  validateScheduledNewsletter,
   recoverNewsletterAvailability,
 } from "./newsletter-sources.server";
-afterEach(() => vi.resetAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.resetAllMocks();
+});
 it.each([
   {
     cover:
@@ -286,4 +290,93 @@ it("recovers an approved edition by removing only newly ineligible optional bloc
   await expect(recoverNewsletterAvailability(base)).rejects.toThrow(
     "newsletter_sources_unavailable",
   );
+});
+
+async function sourceDigestFixture() {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-20T12:00:00Z"));
+  mocked.index.mockResolvedValue([
+    {
+      id: "digest-article",
+      slug: "corrente-limpa",
+      title: "Como cuidar da corrente da bike",
+      summary:
+        "A limpeza da corrente deve seguir as orientações publicadas para a manutenção da bike.",
+      publishedAt: "2026-12-19",
+      contentType: "education",
+      ogImageUrl: "https://vitalemobilidade.com/capa.jpg",
+      primaryBikeId: null,
+      relatedBikeIds: [],
+    },
+  ]);
+  mocked.article.mockResolvedValue({ videoId: "article-source", blocks: [] });
+  mocked.videos.mockResolvedValue([
+    {
+      videoId: "video-source",
+      title: "Como ajustar o banco da bike",
+      url: "https://www.youtube.com/watch?v=video-source",
+      date: "2026-12-19",
+      bikeIds: [],
+      thumbnail: "https://i.ytimg.com/vi/video-source/mqdefault.jpg",
+    },
+  ]);
+  mocked.bikes.mockResolvedValue([
+    {
+      bikeId: "v10_max",
+      name: "V10 Max",
+      description:
+        "A descrição publicada informa os equipamentos e as condições deste modelo.",
+    },
+  ]);
+  mocked.radar.mockResolvedValue({
+    ok: true,
+    data: { active: [{ id: "v10_max", name: "V10 Max" }] },
+  });
+  return automaticNewsletter(
+    1,
+    new Date("2026-12-18T12:00:00Z"),
+    [],
+    29,
+    undefined,
+    "source_digest",
+  );
+}
+
+it("builds and independently validates a source digest without writer or transcript calls", async () => {
+  const { content } = await sourceDigestFixture();
+  expect(content.composition).toBe("source_digest");
+  await expect(
+    validateScheduledNewsletter(content, [], "source_digest"),
+  ).resolves.toBeUndefined();
+  expect(mocked.writer).not.toHaveBeenCalled();
+  expect(mocked.transcripts).not.toHaveBeenCalled();
+  const edited = structuredClone(content);
+  edited.bike.paragraphs = [
+    "A bike garante autonomia em qualquer percurso, sem depender das condições.",
+  ];
+  await expect(
+    validateNewsletterCurrentOffers(edited, "source_digest"),
+  ).rejects.toThrow("newsletter_digest_content_changed");
+});
+
+it("ignores forged source identity metadata and blocks sources already sent in digest mode", async () => {
+  const { content } = await sourceDigestFixture();
+  await expect(
+    validateScheduledNewsletter(
+      { ...content, sourceVideoIds: ["forged"] },
+      [],
+      "source_digest",
+    ),
+  ).rejects.toThrow("newsletter_digest_source_mismatch");
+  await expect(
+    validateScheduledNewsletter(content, [content], "source_digest"),
+  ).rejects.toThrow("newsletter_source_already_used");
+});
+
+it("blocks a source digest when its Bike loses the real current offer", async () => {
+  const { content } = await sourceDigestFixture();
+  mocked.radar.mockResolvedValue({ ok: true, data: { active: [] } });
+  await expect(
+    validateNewsletterCurrentOffers(content, "source_digest"),
+  ).rejects.toThrow("newsletter_offer_unavailable");
 });

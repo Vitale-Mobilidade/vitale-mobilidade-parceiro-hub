@@ -1,5 +1,6 @@
 import { newsletterReaderTopic } from "./newsletter-bike-policy";
 import { newsletterImageSchema, type NewsletterContent } from "./newsletter";
+import { newsletterDeliveryMode } from "./newsletter-source-digest";
 import type { NewsletterCandidate } from "./newsletter-curation";
 import {
   newsletterCandidateBikeIds,
@@ -11,6 +12,7 @@ export function assertNewsletterEditorial(
   content: NewsletterContent,
   mode?: string,
 ) {
+  mode = newsletterDeliveryMode(content, mode);
   const text = [
     content.subject,
     content.headline,

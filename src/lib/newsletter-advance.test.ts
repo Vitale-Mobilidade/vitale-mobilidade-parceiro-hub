@@ -29,7 +29,12 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.resetAllMocks();
 });
-async function run(clock: string, draft: any = null, mode?: string) {
+async function run(
+  clock: string,
+  draft: any = null,
+  mode?: string,
+  seed: Record<string, any[]> = {},
+) {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(clock));
   vi.stubEnv("SUPABASE_URL", "https://synthetic.invalid");
@@ -40,6 +45,7 @@ async function run(clock: string, draft: any = null, mode?: string) {
       { singleton: true, enabled: true, from_email: "mock@example.com" },
     ],
     newsletter_drafts: draft ? [{ edition_day: "2026-10-19", ...draft }] : [],
+    ...seed,
   });
   f.db.rpc = vi.fn(async (name: string) => ({
     data:
@@ -212,4 +218,52 @@ it("recovers a malformed scheduled fingerprint without globally disabling automa
   expect(
     rpc.mock.calls.some((c: any) => c[0] === "newsletter_form_campaign"),
   ).toBe(false);
+});
+
+it("does not call Resend or generate anything on an idle tick", async () => {
+  const { response } = await run("2026-12-21T15:00:00Z");
+  expect(await response.json()).toEqual({ ok: true, due: false });
+  expect(mock.call).not.toHaveBeenCalled();
+  expect(mock.writer).not.toHaveBeenCalled();
+});
+
+it("does not call Resend for an edition already sent, even inside its sending window", async () => {
+  const { response, rpc } = await run("2026-10-19T09:35:00Z", null, undefined, {
+    newsletter_campaigns: [
+      {
+        id: "already-sent",
+        edition_day: "2026-10-19",
+        segment: "general",
+        status: "sent",
+      },
+    ],
+  });
+  expect(await response.json()).toEqual({ ok: true, prepared: false });
+  expect(mock.call).not.toHaveBeenCalled();
+  expect(
+    rpc.mock.calls.some((c: any[]) => c[0] === "newsletter_form_campaign"),
+  ).toBe(false);
+});
+
+it("preserves an already approved 18/12 draft without invoking recovery", async () => {
+  const original = {
+    id: "preserved",
+    edition_day: "2026-12-18",
+    revision: 1,
+    approved_revision: 1,
+    generation_mode: "fallback",
+    content: proof.content,
+    fingerprint: "unchanged",
+    schedule_hold: false,
+  };
+  const { response, tables } = await run(
+    "2026-12-18T09:35:00Z",
+    null,
+    undefined,
+    { newsletter_drafts: [original] },
+  );
+  expect(await response.json()).toEqual({ ok: true, prepared: true });
+  expect(tables.newsletter_drafts[0]).toEqual(original);
+  expect(mock.writer).not.toHaveBeenCalled();
+  expect(mock.call).not.toHaveBeenCalled();
 });
