@@ -16,7 +16,7 @@ import {
   readInstagramSettings,
 } from "../_shared/podcast-instagram.ts";
 import { automaticInstagramArtwork, AUTOMATIC_ARTWORK_ERRORS } from "./instagram-automatic-artwork.ts";
-import type { FrameEvidence } from "../_shared/cover-framing.ts";
+import { isNativeCoverRatio, type FrameEvidence } from "../_shared/cover-framing.ts";
 import { readPublishedCoverSource } from "../_shared/published-cover-source.ts";
 import type { InstagramSingleDashboard } from "../_shared/instagram-single-contract.ts";
 
@@ -30,12 +30,18 @@ async function generateInstagramArtwork(
   article: EditorialArticle,
   generate: GenerateCover,
   title: string,
+  checkpoint?: (background: unknown) => Promise<void>,
 ) {
-  const { composeNativeInstagramCover } = await import("../_shared/cover-renderer/index.ts");
   const response = await generate(article);
   if (response.status === 402) throw Error("instagram_ai_credits");
   if (!response.ok) throw Error("instagram_cover_generation_failed");
   const { background } = await response.json();
+  if (checkpoint) await checkpoint(background);
+  return renderGeneratedInstagramArtwork(background, title);
+}
+
+async function renderGeneratedInstagramArtwork(background: unknown, title: string) {
+  const { composeNativeInstagramCover } = await import("../_shared/cover-renderer/index.ts");
   const { bytes } = await composeNativeInstagramCover(
     readGeneratedCoverBackground(background),
     title,
@@ -49,6 +55,19 @@ async function composeAutomaticInstagramArtwork(db: SupabaseClient, origin: stri
   if (!source?.original) throw Error("instagram_original_missing");
   const { composeNativeInstagramCover, composeFullBleedCover } =
     await import("../_shared/cover-renderer/index.ts");
+  const bytes = source.bytes;
+  const png = source.mime === "image/png" && bytes.length >= 24 &&
+    [137, 80, 78, 71, 13, 10, 26, 10].every((value, index) => bytes[index] === value);
+  const view = png ? new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength) : null;
+  const dimensions = view ? { width: view.getUint32(16), height: view.getUint32(20) } : inspectJpeg(bytes);
+  // Reject unverified landscape framing from headers, before decoding millions
+  // of pixels for every candidate in the free scan (Edge CPU is tightly limited).
+  if (dimensions && !isNativeCoverRatio(dimensions.width, dimensions.height, "instagram")) {
+    if (!source.frameEvidence) throw Error("instagram_framing_review_required");
+    try {
+      return (await composeFullBleedCover(source, article.title, "instagram", source.frameEvidence as FrameEvidence)).bytes;
+    } catch { throw Error("instagram_framing_review_required"); }
+  }
   try {
     return (await composeNativeInstagramCover(source, article.title)).bytes;
   } catch (error) {
@@ -410,12 +429,14 @@ export async function queueNextInstagramSingle(db: SupabaseClient, origin: strin
   // Read metadata in bounded pages; an uncertain source must not hide every later source.
   const candidates = await findSources(db, 1000);
   let generatedThisRun = false;
-  const cachedArtwork = automaticInstagramArtwork(db);
+  const restoreArtwork = (background: unknown, article: EditorialArticle) =>
+    renderGeneratedInstagramArtwork(background, article.title);
+  const cachedArtwork = automaticInstagramArtwork(db, undefined, undefined, restoreArtwork);
   const generatedArtwork = generate
-    ? automaticInstagramArtwork(db, (article) => {
+    ? automaticInstagramArtwork(db, (article, checkpoint) => {
         generatedThisRun = true;
-        return generateInstagramArtwork(article, generate, article.title);
-      })
+        return generateInstagramArtwork(article, generate, article.title, checkpoint);
+      }, undefined, restoreArtwork)
     : null;
   if (!candidates.length)
     return { status: existing.data?.some((post) => post.state === "review") ? "awaiting_review" : "no_source" };
@@ -429,6 +450,7 @@ export async function queueNextInstagramSingle(db: SupabaseClient, origin: strin
   for (const paid of [false, true]) {
     if (paid && (!generatedArtwork || reservations.length)) break;
     for (const source of paid ? needsGeneration : candidates) {
+      if (paid && !(await config(db)).automation_enabled) return partial("paused");
       let prepared;
       try {
         prepared = await prepareInstagramSource(db, source, async (article) => {
@@ -454,6 +476,10 @@ export async function queueNextInstagramSingle(db: SupabaseClient, origin: strin
       } catch (error) {
         const code = error instanceof Error ? error.message : "";
         if (code === "instagram_queue_changed" || code === "instagram_source_changed") return partial("queue_changed");
+        if (!paid && code === "instagram_auto_generation_invalid") {
+          lastIssue = code;
+          continue;
+        }
         if (["instagram_ai_credits", "instagram_auto_generation_limit", "instagram_cover_generation_failed",
           "instagram_cover_ratio_invalid", "instagram_auto_generation_invalid"].includes(code)) {
           const issue = await db.from("instagram_single_settings").update({ automation_issue: code }).eq("singleton", true);
