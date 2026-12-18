@@ -29,13 +29,17 @@ const article = {
   og_image_url: null,
   title: "Teste",
   revision: 1,
+  status: "published",
   blocks: [],
 };
 
-function fixture(states = ["scheduled"], photo = true, frameEvidence?: object, sourceCount = 1) {
+function fixture(states = ["scheduled"], photo = true, frameEvidence?: object, sourceCount = 1, excludedCount = 0) {
+  const reads: Array<{table:string;columns:string;batch:boolean}> = [];
+  let currentRevision = article.revision;
+  const ranges: number[][] = [];
   const candidates = Array.from({length: sourceCount}, (_, index) => index === 0 ? source : {
-    ...source, video_id: `testVideo0${index + 1}`,
-    article_id: source.article_id.slice(0, -1) + String(index),
+    ...source, video_id: `testV${String(index).padStart(6,'0')}`,
+    article_id: source.article_id.slice(0, -4) + index.toString(16).padStart(4,'0'),
   });
   const staged: Array<{id: string; fingerprint: string; video_id: string; article_id: string; state: string}> = [];
   const rpc = vi.fn(async (name: string, args: Record<string, string>) => {
@@ -62,13 +66,16 @@ function fixture(states = ["scheduled"], photo = true, frameEvidence?: object, s
     let columns = "";
     let active = false;
     let selectedId = source.article_id;
+    let batchIds: string[] | null = null;
+    let page = [0,249];
     const q = {
       select(value: string) {
         columns = value;
         return q;
       },
-      in() {
-        active = true;
+      in(column: string, values: string[]) {
+        if (column === "id" || column === "article_id") batchIds = values;
+        if (column === "state") active = true;
         return q;
       },
       eq(key: string, value: string) {
@@ -78,11 +85,12 @@ function fixture(states = ["scheduled"], photo = true, frameEvidence?: object, s
       filter: () => q,
       limit: () => q,
       order: () => q,
-      range: () => q,
+      range: (from:number,to:number) => {page=[from,to];ranges.push(page);return q;},
       single: () => q,
       maybeSingle: () => q,
       update: () => q,
       then(resolve: (v: object) => void) {
+        reads.push({table,columns,batch:batchIds!==null});
         if (table === "instagram_single_settings")
           return resolve({ data: { automation_enabled: true, pilot_id: "pilot" } });
         if (table === "youtube_editorial_sources") return resolve({ data: photo ? {
@@ -90,15 +98,16 @@ function fixture(states = ["scheduled"], photo = true, frameEvidence?: object, s
             path: `${selectedId}/backgrounds/e1d0a523-e954-4d92-be7e-ed93c565ef0e.jpg`, frameEvidence },
         } : null });
         if (table === "editorial_articles") {
+          if (batchIds) return resolve({data: candidates.filter(item => batchIds.includes(item.article_id)).map(item => ({...article,id:item.article_id,video_id:item.video_id}))});
           const candidate = candidates.find(item => item.article_id === selectedId) ?? source;
-          return resolve({ data: { ...article, id: selectedId, video_id: candidate.video_id } });
+          return resolve({ data: { ...article, revision:columns==='revision,title'?currentRevision:article.revision, id: selectedId, video_id: candidate.video_id } });
         }
         if (table === "instagram_carousel_sources")
           return resolve({
             data:
-              columns === "transcript"
+              batchIds ? candidates.filter(item => batchIds.includes(item.article_id)).map(item => ({...item,transcript:"Fonte original"})) : columns === "transcript"
                 ? { transcript: "Fonte original" }
-                : candidates,
+                : candidates.slice(page[0],page[1]+1),
           });
         if (table === "instagram_single_posts" && active)
           return resolve({
@@ -106,6 +115,7 @@ function fixture(states = ["scheduled"], photo = true, frameEvidence?: object, s
             count: states.length + staged.length,
           });
         if (table === "instagram_single_posts") return resolve({data: staged});
+        if (table === "podcast_instagram_deliveries") return resolve({data:candidates.slice(0,excludedCount).map(row=>({youtube_id:row.video_id}))});
         return resolve({ data: [] });
       },
     };
@@ -119,10 +129,40 @@ function fixture(states = ["scheduled"], photo = true, frameEvidence?: object, s
       return cache.has(path) ? { data: cache.get(path) } : { error: { statusCode: "404" } };
     } }) },
   } as unknown as Parameters<typeof prepareInstagramSingle>[0];
-  return { db, from, rpc, upload, generate, staged };
+  return { db, from, rpc, upload, generate, staged, reads, ranges, candidates, revise:()=>{currentRevision++;} };
 }
 
 describe("Independent Instagram artwork", () => {
+  it("keeps source ordering and dedupe across the 250-row metadata page boundary", async()=>{
+    const f=fixture([],true,undefined,300,250);
+    await expect(queueNextInstagramSingle(f.db,"https://db.example")).resolves.toMatchObject({status:"scheduled",reserved:3});
+    expect(f.ranges).toEqual([[0,249],[250,499]]);
+    expect(f.staged.map(row=>row.video_id)).toEqual(f.candidates.slice(250,253).map(row=>row.video_id));
+    expect(f.generate).not.toHaveBeenCalled();
+  });
+  it("reduces eight rejected candidates from sixteen source reads to four batch reads", async () => {
+    const f = fixture([], true, undefined, 8);
+    vi.mocked(composeNativeInstagramCover).mockRejectedValue(Error("instagram_cover_ratio_invalid"));
+    try {
+      await expect(queueNextInstagramSingle(f.db, "https://db.example")).resolves.toEqual({status:"source_requires_review"});
+      expect(f.reads.filter(r=>r.table==='editorial_articles' && r.columns==='*')).toHaveLength(2);
+      expect(f.reads.filter(r=>r.table==='instagram_carousel_sources' && r.batch)).toHaveLength(2);
+      expect(f.rpc).not.toHaveBeenCalled();
+      expect(f.generate).not.toHaveBeenCalled();
+    } finally {
+      vi.mocked(composeNativeInstagramCover).mockResolvedValue({bytes:new Uint8Array([1,2,3])} as Awaited<ReturnType<typeof composeNativeInstagramCover>>);
+    }
+  });
+
+  it("keeps the post-render revision check for an article edited after the batch read", async () => {
+    const f = fixture([]);
+    vi.mocked(composeNativeInstagramCover).mockImplementationOnce(async()=>{
+      f.revise();
+      return {bytes:new Uint8Array([1,2,3])} as Awaited<ReturnType<typeof composeNativeInstagramCover>>;
+    });
+    await expect(queueNextInstagramSingle(f.db,"https://db.example")).resolves.toEqual({status:"queue_changed"});
+    expect(f.rpc).not.toHaveBeenCalled();
+  });
   it("creates a dedicated review draft without reading or modifying an article cover", async () => {
     const f = fixture();
     await expect(
