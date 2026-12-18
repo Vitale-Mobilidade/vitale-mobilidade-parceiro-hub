@@ -84,3 +84,35 @@ Revisão posterior local da terceira etapa: ProdutoPass(fonte/artigo/pauta prese
 A observação final das execuções anteriores encontrou4respostas cover_generated,3JPEGsfinalizados e2novos claims semJPEG (um retorno de imagem sem composição final e uma tentativa sem recibo conclusivo). Seis posições de budget, cinco claims de fonte. Não tratar quota como cobrança nem chamar essas duas tentativas novamente. Os90posts anteriores,4attention e18claims originais tiveram digest idêntico ao backup; duplicação entre os três caminhos=0. Duas reservas prontas e terceira peça emreview preservadas.
 
 Os checks de previewNetlify separados falharam sem anotação de código. Não são o artefatoEdge em implantação e não houve publicação/mudança de frontend/hosting; não foram declarados aprovados. Os gates locais passaram e o deploy/runtime será observado pelo ambienteLovable ativo.
+
+
+## Resultado produtivo — 18/12 às 17h14 (São Paulo)
+
+PR189 integrada em `5e946bb7d237c22557c473d8fed86993de7b64c8`. Terceiro deploy oficial isolado de editorial-admin concluído às20:13:20UTC; hash da origem `c9566b33d328ff26adb6efdc60a148e921c4663cc43042b901df0e8ec96680ad`. Custo informado pela API dos três pedidos de implantação: aproximadamente1,6créditos Lovable (não é recibo financeiro das imagens). Nenhuma publicação de frontend nem implantação de outra função. HMAC/auth preservados: tick sem assinatura403 após o último deploy.
+
+A peça em revisão foi conferida visualmente e pela legenda no Hub e aprovada pelo botão existente, sem regeneração: reserva19/12 às11h45. A flag de automação foi restaurada para true após o recibo final; automation_issueNULL. Tick natural20:14UTC respondeu HTTP200/statusqueue_full sem timeout nem erro. Hub autenticado confirmou agenda ativa,0emrevisão,3agendados,86publicados e4attention.
+
+| Próxima janela São Paulo | Peça inédita | Estado |
+| --- | --- | --- |
+| 18/12/2026 17h45 | V9 Max Duas Baterias da UFOFAST: para quem a segunda bateria faz diferença? | Agendada |
+| 19/12/2026 6h15 | OUXI V8 Pro com pneu e suspensão de moto: o que muda no uso? | Agendada |
+| 19/12/2026 11h45 | OUXI V8 Pro com garupa: o que muda com suspensão e pneus de moto | Agendada |
+
+Nenhuma entrega dessas três peças foi antecipada. Agendamento e cron saudável não são recibo de publicação futura. Permanecem nos horários originais, sem repescagem de slots passados. Os90registros anteriores tiveram digest idêntico ao backup: d40528c200585535bfa745bb71e3c54e. As4attention e18claims antigos também mantiveram os respectivos digests. Dedupe final entre single/podcast/carrossel:0/0/0; nenhum attempted_at nos três novos agendados.
+
+Custo de imagem observado na recuperação:3JPEGs prontos;4respostas cover_generated registradas;5claims de fonte e6posições de quota conservadora. Duas tentativas novas ficaram semJPEGfinal, sendo uma com resposta de imagem registrada e outra sem recibo conclusivo. Não foram repetidas e não se pode afirmar cobrança exata pelo contador de quota. Não houve reset de quota, exclusão de claims nem novas gerações de teste. O novo checkpoint só foi exercitado com mocks: não se forçou geração produtiva extra para testá-lo. As próximas tentativas válidas continuam sujeitas aos limites originais e já têm proteção de persistência antes do render.
+
+### Revisão final das oito perspectivas
+
+| Perspectiva | Status | Evidência / limite |
+| --- | --- | --- |
+| Produto | Pass | Continuidade retomada com três peças inéditas em janelas futuras |
+| CTO | Pass | Deploy do merge correto; cabeçalho evita decode recusado; tick200; sem schema/cron/writer novo |
+| IA | Pass | Cache primeiro, checkpoint/recovery sem modelo nos testes, tentativas incertas não repetidas; duas novas pendências explicitadas |
+| Segurança | Pass | Tick não assinado403; mesma auth/bucket privado;90registros e históricos preservados |
+| UX/UI | Pass | Hub mostra3agendados e agenda ativa; artes1080x1350 e legendas conferidas |
+| CX/Operação | Pass | Pausa revertida, erroNULL, cron cheio; próximas publicações continuam agendadas, sem alegar entrega |
+| Growth | Pass | Duplicações entre os três fluxos0/0/0; pauta e evidência preservadas |
+| PMO/QA | Pass | 47testes focados, Deno check, lint direcionado, diffcheck, pnpmvalidate71/TypeScript/build e evidência operacional documentada |
+
+GO operacional para o fluxo agendado. Riscos/pendências delimitados: quatro entregas attention antigas e vinte claims de capa semJPEG (dezoito anteriores, dois desta recuperação) exigem conciliação individual antes de repetição. Não impedem as demais fontes. Checkpoint de background ainda sem geração produtiva deliberada; cobertura por testes e interfaces de Storage existentes. Preview Netlify separado não foi publicado nem declarado aprovado. Rollback mantém toda a mídia e os dados; desativar apenas a automação caso necessário e reimplantar a versão anterior conhecida, nunca restaurar backup sobre novas entregas.
