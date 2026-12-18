@@ -46,3 +46,14 @@ Implementado no código operacional: leitura completa limitada a mil fontes, pag
 ESLint direcionado sem a regra de formatação passou; o ESLint com Prettier registra formatação já presente nas áreas originais dos arquivos. `git diff --check` passou. Não foi executada suíte ampla. Testes offline não usam Meta, IA ou Storage produtivo.
 
 GO para implantação isolada de editorial-admin e observação do cron; retomada produtiva ainda depende de reservas reais e confirmação do envio. Rollback da função identificado acima, sem restauração de dados sobre entregas novas.
+
+
+## Implantação autorizada e ajuste de latência
+
+Proprietário autorizou explicitamente implementar/publicar. PR187 integrada em `25030a84657759f63d72e74b8e3fa03b0efd7f1c`; implantação oficial isolada de editorial-admin concluída por volta de20:00:44UTC, hash enviado4158bd120b9d81cfa06a33ed85a53af31d784518ae8219b1bc3c4f7d0f98ebc9. Sem deploy de frontend, migrations, flags ou alteração de cron. Custo do pedido aproximadamente1crédito. POST de tick sem assinatura continua403. Cron20:01 retornou200/scheduled e criou uma reserva nova para18/12 às17h45São Paulo, com uma geração concluída e settings.automation_issueNULL.
+
+Evidência nova: primeiro ciclo levou aproximadamente102s entre disparo e reserva, perto do timeoutHTTP110s. Decisão prévia atualizada: paralelizar SOMENTE as duas leituras independentes e sem escrita de JPEG/claim na passagem cache-only. A validade do JPEG continua prevalecendo; semJPEG, uma falha ao ler claim continua bloqueando a fonte. Caminho pago e seus claims/budget não mudam. Produto/IA/Segurança/Growth: preservar comportamento e custo; CTO/CX: reduzir espera sem writer concorrente; UX: nenhuma mudança; PMO: exigir testes de concorrência das leituras, erro de marcador e gatevalidate. Recomendação conjunta: prosseguir neste incremento pontual; nenhuma divergência material.
+
+Aceite adicional: duas leituras iniciadas juntas, sem liberar geração se marcador estiver indisponível; JPEGválido emcache continua servido se leitura do marcador falhar. Rollback: reimplantar25030a8 preservando todos os dados. Sem novas gerações de teste nem repetição de envios.
+
+Revisão posterior do ajuste: ProdutoPass(mesmas fontes/reservas), CTOPass(duas leituras iniciadas juntas e mesma preferência peloJPEG), IAPass(nenhuma mudança no caminho pago), SegurançaPass(falha de claim semJPEG continua fechada), UXPass(painel/contrato intactos), CXPass(redução de latência sem replay), GrowthPass(dedupe intacto), PMO/QA Pass(36 testes dirigidos, Deno check, lint direcionado e pnpm validate71/TypeScript/build). GO para deploy isolado do mesmo escopo autorizado.

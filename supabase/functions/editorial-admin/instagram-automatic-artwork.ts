@@ -81,12 +81,20 @@ export function automaticInstagramArtwork(
   }
   return async (article: EditorialArticle) => {
     const prefix = await automaticArtworkKey(article);
-    const ready = await read(prefix + ".jpg");
+    // The cache-only scan has no writes. Read both objects concurrently so a long
+    // list of pending sources does not consume the scheduler's 110-second timeout.
+    // A valid JPEG remains authoritative even if its old attempt marker is unreadable.
+    const cached = !generate ? await Promise.allSettled([
+      read(prefix + ".jpg"), read(prefix + ".attempt.json"),
+    ]) : null;
+    if (cached?.[0].status === "rejected") throw cached[0].reason;
+    const ready = cached?.[0].status === "fulfilled" ? cached[0].value : await read(prefix + ".jpg");
     if (ready) {
       assertArtwork(ready);
       return ready;
     }
-    const previousAttempt = await read(prefix + ".attempt.json");
+    if (cached?.[1].status === "rejected") throw cached[1].reason;
+    const previousAttempt = cached?.[1].status === "fulfilled" ? cached[1].value : await read(prefix + ".attempt.json");
     if (previousAttempt) throw Error("instagram_auto_generation_unconfirmed");
     // A read-only pass can reuse exact-revision artwork without admitting paid work.
     if (!generate) throw Error("instagram_auto_generation_pending");
