@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { automaticArtworkKey } from "../editorial-admin/instagram-automatic-artwork.ts";
+import type { EditorialArticle } from "./editorial-contract.ts";
 import { composeNativeInstagramCover, composeFullBleedCover } from "./cover-renderer/index.ts";
 import {
   prepareInstagramSingle,
@@ -32,10 +34,10 @@ const article = {
   blocks: [],
 };
 
-function fixture(states = ["scheduled"], photo = true, frameEvidence?: object, sourceCount = 1) {
+function fixture(states = ["scheduled"], photo: boolean | ((id: string) => boolean) = true, frameEvidence?: object, sourceCount = 1) {
   const candidates = Array.from({length: sourceCount}, (_, index) => index === 0 ? source : {
     ...source, video_id: `testVideo0${index + 1}`,
-    article_id: source.article_id.slice(0, -1) + String(index),
+    article_id: source.article_id.slice(0, -12) + index.toString(16).padStart(12, "0"),
   });
   const staged: Array<{id: string; fingerprint: string; video_id: string; article_id: string; state: string}> = [];
   const rpc = vi.fn(async (name: string, args: Record<string, string>) => {
@@ -50,6 +52,7 @@ function fixture(states = ["scheduled"], photo = true, frameEvidence?: object, s
     return {data: [{id: post.id, fingerprint: post.fingerprint}]};
   });
   const cache = new Map<string, Blob>();
+  const settingsUpdates: object[] = [];
   const upload = vi.fn(async (path: string, bytes: string | Uint8Array) => {
     if (cache.has(path)) return { error: { statusCode: "409" } };
     cache.set(path, new Blob([bytes]));
@@ -62,6 +65,7 @@ function fixture(states = ["scheduled"], photo = true, frameEvidence?: object, s
     let columns = "";
     let active = false;
     let selectedId = source.article_id;
+    let first = 0, last = 49;
     const q = {
       select(value: string) {
         columns = value;
@@ -78,14 +82,14 @@ function fixture(states = ["scheduled"], photo = true, frameEvidence?: object, s
       filter: () => q,
       limit: () => q,
       order: () => q,
-      range: () => q,
+      range(start: number, end: number) { first = start; last = end; return q; },
       single: () => q,
       maybeSingle: () => q,
-      update: () => q,
+      update(value: object) { if (table === "instagram_single_settings") settingsUpdates.push(value); return q; },
       then(resolve: (v: object) => void) {
         if (table === "instagram_single_settings")
           return resolve({ data: { automation_enabled: true, pilot_id: "pilot" } });
-        if (table === "youtube_editorial_sources") return resolve({ data: photo ? {
+        if (table === "youtube_editorial_sources") return resolve({ data: (typeof photo === "function" ? photo(selectedId) : photo) ? {
           cover_background: { title: "Teste", mime: "image/jpeg",
             path: `${selectedId}/backgrounds/e1d0a523-e954-4d92-be7e-ed93c565ef0e.jpg`, frameEvidence },
         } : null });
@@ -98,7 +102,7 @@ function fixture(states = ["scheduled"], photo = true, frameEvidence?: object, s
             data:
               columns === "transcript"
                 ? { transcript: "Fonte original" }
-                : candidates,
+                : candidates.slice(first, last + 1),
           });
         if (table === "instagram_single_posts" && active)
           return resolve({
@@ -119,7 +123,7 @@ function fixture(states = ["scheduled"], photo = true, frameEvidence?: object, s
       return cache.has(path) ? { data: cache.get(path) } : { error: { statusCode: "404" } };
     } }) },
   } as unknown as Parameters<typeof prepareInstagramSingle>[0];
-  return { db, from, rpc, upload, generate, staged };
+  return { db, from, rpc, upload, generate, staged, cache, candidates, settingsUpdates };
 }
 
 describe("Independent Instagram artwork", () => {
@@ -236,4 +240,36 @@ describe("Independent Instagram artwork", () => {
     expect(f.rpc).not.toHaveBeenCalled();
     expect(f.upload).not.toHaveBeenCalled();
   });
+});
+
+
+it("passes 24 uncertain sources and a page boundary to reserve a later verified photo without AI", async () => {
+  const f = fixture([], id => id.endsWith("000000000037"), undefined, 56);
+  for (const candidate of f.candidates.slice(0, 55)) {
+    const key = await automaticArtworkKey({ ...article, id: candidate.article_id } as unknown as EditorialArticle);
+    f.cache.set(key + ".attempt.json", new Blob(["uncertain"]));
+  }
+  await expect(queueNextInstagramSingle(f.db, "https://db.example", f.generate))
+    .resolves.toMatchObject({ status: "scheduled", reserved: 1 });
+  expect(f.staged[0].article_id).toBe(f.candidates[55].article_id);
+  expect(f.generate).not.toHaveBeenCalled();
+  expect(f.upload.mock.calls.every(([path]) => path.includes("/instagram-single/"))).toBe(true);
+  expect(f.settingsUpdates).toContainEqual({ automation_issue: null });
+  // The old claims remain intact for reconciliation, even after subsequent executions.
+  expect([...f.cache.keys()].filter(path => path.endsWith(".attempt.json"))).toHaveLength(55);
+  await queueNextInstagramSingle(f.db, "https://db.example", f.generate);
+  expect(f.staged).toHaveLength(1);
+  expect(f.generate).not.toHaveBeenCalled();
+});
+
+it("uses a later exact-revision cached JPEG before generating an earlier source", async () => {
+  const f = fixture([], false, undefined, 2);
+  const key = await automaticArtworkKey({ ...article, id: f.candidates[1].article_id } as unknown as EditorialArticle);
+  f.cache.set(key + ".jpg", new Blob([new Uint8Array([1, 2, 3])]));
+  f.cache.set(key + ".attempt.json", new Blob(["completed"]));
+  await expect(queueNextInstagramSingle(f.db, "https://db.example", f.generate))
+    .resolves.toMatchObject({ status: "scheduled", reserved: 1 });
+  expect(f.staged[0].article_id).toBe(f.candidates[1].article_id);
+  expect(f.generate).not.toHaveBeenCalled();
+  expect(f.upload).toHaveBeenCalledTimes(1);
 });

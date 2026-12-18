@@ -64,7 +64,7 @@ export async function automaticArtworkKey(article: EditorialArticle) {
 /** A run can create at most one image. A durable claim prevents a second paid call for that revision. */
 export function automaticInstagramArtwork(
   db: SupabaseClient,
-  generate: (article: EditorialArticle) => Promise<Uint8Array>,
+  generate?: (article: EditorialArticle) => Promise<Uint8Array>,
   now = () => new Date(),
 ) {
   let spent = false;
@@ -88,6 +88,8 @@ export function automaticInstagramArtwork(
     }
     const previousAttempt = await read(prefix + ".attempt.json");
     if (previousAttempt) throw Error("instagram_auto_generation_unconfirmed");
+    // A read-only pass can reuse exact-revision artwork without admitting paid work.
+    if (!generate) throw Error("instagram_auto_generation_pending");
     if (spent) throw Error("instagram_auto_generation_pending");
 
     const attemptedAt = now();
