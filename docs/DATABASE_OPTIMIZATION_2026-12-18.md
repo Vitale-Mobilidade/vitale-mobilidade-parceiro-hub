@@ -1,6 +1,6 @@
 # Consultas e rotinas — 18/12/2026
 
-Estado: otimização local implementada e validada; PR de revisão em preparação. Produção preservada enquanto a diferença de um destinatário continua sem conciliação individual.
+Estado: otimização implementada e validada na [PR186 draft](https://github.com/Vitale-Mobilidade/vitale-mobilidade-parceiro-hub/pull/186). Produção preservada enquanto a diferença de um destinatário continua sem conciliação individual.
 
 ## Conciliação antes da mudança
 
@@ -60,4 +60,14 @@ Otimizações de dispatch/preço/ranking: índices relevantes já existem; mante
 | Growth | Pass | Mesma curadoria/ordem/dedupe; sem oferta/SEO/link alterado |
 | PMO/QA | Pass local |42 dirigidos+validate71+tipos/build/Deno/lint; NO-GO produtivo nesta rodada |
 
-Decisão final: GO para revisão do diff em PR draft; NO-GO para merge/deploy nesta rodada, respeitando a condição de conciliação do agendamento. A pendência não foi tratada como falha comprovada de entrega nem resolvida por alteração de contato/supressão. Nenhum migration, restart, resize, escrita DB, alteração de cron, deploy, merge ou geração paga feito nesta rodada. Custo adicional Lovable/IA:zero; leituras operacionais normais apenas. Rollback permanece reverter o commit e implantar só editorial-admin quando houver release autorizado/liberado. Ganho produtivo ainda não medido porque não publicado.
+Decisão final: GO para revisão do diff em PR draft; NO-GO para merge/deploy nesta rodada, respeitando a condição de conciliação do agendamento. A pendência não foi tratada como falha comprovada de entrega nem resolvida por alteração de contato/supressão. Nenhum migration, restart, resize, escrita DB, alteração de cron, deploy, merge ou geração paga editorial feito nesta rodada. Rollback permanece reverter o commit e implantar só editorial-admin quando houver release autorizado/liberado. Ganho produtivo ainda não medido porque não publicado.
+
+## Passagem única de conciliação no ambiente integrado
+
+O ambiente local não possui conexão server-side do Resend. Para não encerrar a investigação só com a lacuna local, foi feita UMA solicitação operacional de leitura no Lovable, message_idumsg_01ma55rfwdfcb9qf35sc8bbtf5. Escopo explícito: GETs mínimos no conector já integrado, sem editar pacote/código, publicar, alterar dados ou reenviar. Alternativa local insuficiente; consumo estimado pequeno. Retorno terminal:2,2 créditos (o texto do agente ainda indicava estimativa parcial1,8). Nenhuma IA de conteúdo, chamada de envio ou migração foi acionada.
+
+O conector confirmou broadcast sent às09h56m53UTC. O contato faltante está unsubscribed=false e no segmento correto;217 e-mails locais distintos, sem duplicação e sem outros eventos individuais. Criação do contato no Resend ocorreu em18/12 às09h41m09UTC, apesar do consentimento local de16/12. Isso sugere investigar propagação/elegibilidade do público no provedor, mas não prova por que foi omitido. GET do broadcast não devolve totais;216/216 vem da consulta fresca de métricas do painel. A leitura não comprovou supressão por bounce/reclamação nem recibo individual; a causa permanece aberta e o contato não foi reenviado.
+
+Cron da newsletter rodou entre06h30 e06h55 com execuçõesSQL de0,01–0,03s. As respostasHTTP daquela janela já foram purgadas (mais antigas disponíveis12h15UTC), impedindo reconstrução completa do atraso. O agente não encontrou alerta nas tabelas member_operation_alerts/integration_logs; isso NÃO invalida o registro confirmado por esta auditoria em editorial_audit_logs: newsletter_alert_sent/code=resend_network às09h45m45UTC. Não atribuir o atraso ao banco nem garantir causa única.
+
+Às15h15m33:216 recibos,zero campanhas não finais,enabled=true,last_errorNULL e lease livre. Lovable.latest_commit_sha continua821b1a2 e agentFinished=true, confirmando ausência de alteração de código por essa inspeção. PR186 head de código9540f8f; preview Vercel/Netlify e Header rules aprovados, Pages/Redirect rules neutros. Estes previews não implantam a Edge Function de produção. Agendamento pontual desta execução deve ser removido no fechamento; a pendência de conciliação e release fica explícita na PR, sem nova rotina recorrente.
