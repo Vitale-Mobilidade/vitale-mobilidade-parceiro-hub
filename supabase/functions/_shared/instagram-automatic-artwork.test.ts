@@ -140,3 +140,19 @@ it("does not cache an invalid JPEG and does not regenerate it automatically", as
   ).rejects.toThrow("instagram_auto_generation_unconfirmed");
   expect(f.generate).toHaveBeenCalledTimes(1);
 });
+
+
+it("cache-only reads never admit a paid request, budget write or source claim", async () => {
+  const f = fixture();
+  await expect(automaticInstagramArtwork(f.db)(article))
+    .rejects.toThrow("instagram_auto_generation_pending");
+  expect(f.writes).toEqual([]);
+  expect(f.generate).not.toHaveBeenCalled();
+  const key = await automaticArtworkKey(article);
+  f.files.set(key + ".attempt.json", new Blob(["uncertain"]));
+  await expect(automaticInstagramArtwork(f.db)(article))
+    .rejects.toThrow("instagram_auto_generation_unconfirmed");
+  f.files.set(key + ".jpg", new Blob([jpeg]));
+  await expect(automaticInstagramArtwork(f.db)(article)).resolves.toEqual(jpeg);
+  expect(f.writes).toEqual([]);
+});

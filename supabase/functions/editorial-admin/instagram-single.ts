@@ -407,8 +407,10 @@ export async function queueNextInstagramSingle(db: SupabaseClient, origin: strin
   if (existing.error) throw Error("instagram_state_unavailable");
   const vacancies = 3 - (existing.data?.length ?? 0);
   if (vacancies <= 0) return { status: "queue_full" };
-  const candidates = await findSources(db, 24);
+  // Read metadata in bounded pages; an uncertain source must not hide every later source.
+  const candidates = await findSources(db, 1000);
   let generatedThisRun = false;
+  const cachedArtwork = automaticInstagramArtwork(db);
   const generatedArtwork = generate
     ? automaticInstagramArtwork(db, (article) => {
         generatedThisRun = true;
@@ -419,47 +421,69 @@ export async function queueNextInstagramSingle(db: SupabaseClient, origin: strin
     return { status: existing.data?.some((post) => post.state === "review") ? "awaiting_review" : "no_source" };
   let lastIssue = "";
   const reservations: string[] = [];
+  const needsGeneration: Source[] = [];
   const partial = (remaining: string) => reservations.length
     ? { status: "scheduled", dueAt: reservations[0], reserved: reservations.length, remaining }
     : { status: remaining };
-  for (const source of candidates) {
-    let prepared;
-    try {
-      prepared = await prepareInstagramSource(db, source, async (article) => {
-        try {
-          return await composeAutomaticInstagramArtwork(db, origin, article);
-        } catch (error) {
-          const code = error instanceof Error ? error.message : "";
-          if (!generatedArtwork || !["instagram_original_missing", "instagram_source_cover_invalid",
-            "instagram_framing_review_required"].includes(code)) throw error;
-          return generatedArtwork(article);
+  // Exhaust reusable art before allowing a new paid call. Never clear an uncertain claim.
+  for (const paid of [false, true]) {
+    if (paid && (!generatedArtwork || reservations.length)) break;
+    for (const source of paid ? needsGeneration : candidates) {
+      let prepared;
+      try {
+        prepared = await prepareInstagramSource(db, source, async (article) => {
+          if (paid && generatedArtwork) return generatedArtwork(article);
+          let cacheIssue = "";
+          try {
+            return await cachedArtwork(article);
+          } catch (error) {
+            cacheIssue = error instanceof Error ? error.message : "";
+            if (!["instagram_auto_generation_pending", "instagram_auto_generation_unconfirmed"].includes(cacheIssue)) throw error;
+          }
+          try {
+            return await composeAutomaticInstagramArtwork(db, origin, article);
+          } catch (error) {
+            const code = error instanceof Error ? error.message : "";
+            if (!["instagram_original_missing", "instagram_source_cover_invalid",
+              "instagram_framing_review_required"].includes(code)) throw error;
+            if (cacheIssue === "instagram_auto_generation_unconfirmed") throw Error(cacheIssue);
+            if (!generatedArtwork) throw error;
+            throw Error("instagram_auto_generation_pending");
+          }
+        });
+      } catch (error) {
+        const code = error instanceof Error ? error.message : "";
+        if (code === "instagram_queue_changed" || code === "instagram_source_changed") return partial("queue_changed");
+        if (["instagram_ai_credits", "instagram_auto_generation_limit", "instagram_cover_generation_failed",
+          "instagram_cover_ratio_invalid", "instagram_auto_generation_invalid"].includes(code)) {
+          const issue = await db.from("instagram_single_settings").update({ automation_issue: code }).eq("singleton", true);
+          if (issue.error) throw Error("instagram_state_unavailable");
+          return partial(code);
         }
-      });
-    } catch (error) {
-      const code = error instanceof Error ? error.message : "";
-      if (code === "instagram_queue_changed" || code === "instagram_source_changed") return partial("queue_changed");
-      if (["instagram_ai_credits", "instagram_auto_generation_limit", "instagram_cover_generation_failed",
-        "instagram_cover_ratio_invalid", "instagram_auto_generation_invalid"].includes(code)) {
-        const issue = await db.from("instagram_single_settings").update({ automation_issue: code }).eq("singleton", true);
-        if (issue.error) throw Error("instagram_state_unavailable");
-        return partial(code);
+        if (!["instagram_original_missing", "instagram_source_cover_invalid", "instagram_framing_review_required",
+          "instagram_caption_evidence_missing", "instagram_caption_incomplete", ...AUTOMATIC_ARTWORK_ERRORS].includes(code)) throw error;
+        if (!paid && code === "instagram_auto_generation_pending") needsGeneration.push(source);
+        if (!lastIssue || AUTOMATIC_ARTWORK_ERRORS.includes(code)) lastIssue = code;
+        console.info("[instagram] source skipped", source.video_id, code);
+        continue;
       }
-      if (!["instagram_original_missing", "instagram_source_cover_invalid", "instagram_framing_review_required",
-        "instagram_caption_evidence_missing", "instagram_caption_incomplete", ...AUTOMATIC_ARTWORK_ERRORS].includes(code)) throw error;
-      if (!lastIssue || AUTOMATIC_ARTWORK_ERRORS.includes(code)) lastIssue = code;
-      console.info("[instagram] source skipped", source.video_id, code);
-      continue;
+      const reserved = await db.rpc("reserve_instagram_single", {
+        p_id: prepared.id, p_fingerprint: prepared.fingerprint, p_auto: true,
+      });
+      if (reserved.error) throw Error("instagram_reserve_failed");
+      if (!reserved.data) return partial("awaiting_review");
+      reservations.push(reserved.data);
+      if (reservations.length === 1) {
+        const cleared = await db.from("instagram_single_settings")
+          .update({ automation_issue: null }).eq("singleton", true);
+        if (cleared.error) throw Error("instagram_state_unavailable");
+      }
+      if (reservations.length === vacancies)
+        return { status: "scheduled", dueAt: reservations[0], reserved: reservations.length };
+      if (generatedThisRun) return partial("instagram_auto_generation_pending");
     }
-    const reserved = await db.rpc("reserve_instagram_single", {
-      p_id: prepared.id, p_fingerprint: prepared.fingerprint, p_auto: true,
-    });
-    if (reserved.error) throw Error("instagram_reserve_failed");
-    if (!reserved.data) return partial("awaiting_review");
-    reservations.push(reserved.data);
-    if (reservations.length === vacancies)
-      return { status: "scheduled", dueAt: reservations[0], reserved: reservations.length };
-    if (generatedThisRun) return partial("instagram_auto_generation_pending");
   }
+  if (reservations.length) return partial(needsGeneration.length ? "instagram_auto_generation_pending" : "no_source");
   if (!lastIssue) return partial("no_source");
   const saved = await db.from("instagram_single_settings")
     .update({ automation_issue: lastIssue }).eq("singleton", true);
