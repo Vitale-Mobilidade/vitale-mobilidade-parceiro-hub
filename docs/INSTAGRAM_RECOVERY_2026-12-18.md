@@ -57,3 +57,30 @@ Evidência nova: primeiro ciclo levou aproximadamente102s entre disparo e reserv
 Aceite adicional: duas leituras iniciadas juntas, sem liberar geração se marcador estiver indisponível; JPEGválido emcache continua servido se leitura do marcador falhar. Rollback: reimplantar25030a8 preservando todos os dados. Sem novas gerações de teste nem repetição de envios.
 
 Revisão posterior do ajuste: ProdutoPass(mesmas fontes/reservas), CTOPass(duas leituras iniciadas juntas e mesma preferência peloJPEG), IAPass(nenhuma mudança no caminho pago), SegurançaPass(falha de claim semJPEG continua fechada), UXPass(painel/contrato intactos), CXPass(redução de latência sem replay), GrowthPass(dedupe intacto), PMO/QA Pass(36 testes dirigidos, Deno check, lint direcionado e pnpm validate71/TypeScript/build). GO para deploy isolado do mesmo escopo autorizado.
+
+
+## Emergência de processamento — terceira revisão
+
+A observação produtiva detectou HTTP546/WORKER_RESOURCE_LIMIT, não apenas latência. Duas reservas já estavam gravadas; um terceiro JPEG foi composto em execução iniciada antes da pausa e ficou em revisão porque a automação foi desligada antes da reserva. Em20:06:39UTC foi pausado apenas instagram_single_settings.automation_enabled para impedir novas admissões de IA. Histórico e reservas preservados. Budget atingiu seis posições (há disputa conservadora por quota); isso não equivale a seis gerações cobradas. Não apagar marcadores ou resetar quota.
+
+Decisão emergencial, antes de prosseguir com ativação: verificar proporção da foto pelo cabeçalho JPEG/PNG para não decodificar todas as paisagens rejeitadas; salvar o background pago em objeto privado imutável por hash da revisão antes da composição; em falha posterior, recuperar somente esse background sem nova IA. Conferir flag novamente antes da passagem paga. Gerações anteriores sem background não podem ser repetidas.
+
+| Perspectiva | Impacto / risco / dependência | Recomendação prévia |
+| --- | --- | --- |
+| Produto | Retomar reservas sem perder proteção de pauta; depende dos mesmos artigos e holds | Prosseguir, sem novo modelo editorial |
+| CTO | CPU546 exige evitar decode inútil; checkpoint deve preceder composição e não criar writer | Prosseguir após teste de cabeçalho e recuperação |
+| IA | Resultado pago precisa sobreviver à falha local; novo risco de reprocessar dado errado | Validar prefixo/revisão, MIME/tamanho e nunca repetir chamada incerta |
+| Segurança | JSON privado com dados de imagem; risco de payload grande ou path alheio | Mesmo bucket privado, chave derivada e limites, sem credenciais novas |
+| UX | Terceiro post em revisão precisa de conferência explícita; não fingir reserva | Preservar estado e conferir arte/legenda antes de aprovar essa peça |
+| CX | Pausa protege custo; risco de esquecer reativação | Restaurar flag após deploy/validação e conferir cron/slots |
+| Growth | Nenhuma repetição histórica para preencher fila | Mesma dedupe por fonte e fidelidade |
+| PMO | Os dois primeiros incrementos não provaram estabilidade de CPU | Corrigir, testar, observar execução real; não declarar concluído antes |
+
+Trade-off: não tentar recuperar os backgrounds que não foram persistidos nas execuções anteriores, preservando as novas tentativas incertas. Não ampliar quota nem regenerar uma fonte para compensar. Esta revisão substitui qualquer alegação anterior de GO produtivo completo: o release só fecha após confirmar proteção de CPU, estado final da fila e automação reativada.
+
+
+Revisão posterior local da terceira etapa: ProdutoPass(fonte/artigo/pauta preservados), CTOPass(cabeçalho impede decode de paisagem e checkpoint precede render), IAPass(recovery/corrida não chama provedor), SegurançaPass(background privado validado por hash/revisão/MIME/tamanho; falhas fechadas), UXPass(terceira arte/legenda1080x1350conferidas noHub), CXPass(pausa verificada de novo antes de IA; reserva manual apenas da peça gerada nesta execução), GrowthPass(dedupe preservada), PMO/QA Pass(47testes focados, Deno check, ESLint sem formatação, diffcheck e pnpmvalidate71/TypeScript/build). Nenhuma geração remota usada nos testes. Gate técnicoGO para novo deploy isolado; flag permanece pausada até implantação.
+
+A observação final das execuções anteriores encontrou4respostas cover_generated,3JPEGsfinalizados e2novos claims semJPEG (um retorno de imagem sem composição final e uma tentativa sem recibo conclusivo). Seis posições de budget, cinco claims de fonte. Não tratar quota como cobrança nem chamar essas duas tentativas novamente. Os90posts anteriores,4attention e18claims originais tiveram digest idêntico ao backup; duplicação entre os três caminhos=0. Duas reservas prontas e terceira peça emreview preservadas.
+
+Os checks de previewNetlify separados falharam sem anotação de código. Não são o artefatoEdge em implantação e não houve publicação/mudança de frontend/hosting; não foram declarados aprovados. Os gates locais passaram e o deploy/runtime será observado pelo ambienteLovable ativo.

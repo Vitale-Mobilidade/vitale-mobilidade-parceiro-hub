@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { inspectJpeg } from "./editorial-cover.ts";
 import { automaticArtworkKey } from "../editorial-admin/instagram-automatic-artwork.ts";
 import type { EditorialArticle } from "./editorial-contract.ts";
 import { composeNativeInstagramCover, composeFullBleedCover } from "./cover-renderer/index.ts";
@@ -17,7 +18,7 @@ vi.mock("./cover-renderer/index.ts", async (importOriginal) => ({
 }));
 vi.mock("./editorial-cover.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./editorial-cover.ts")>()),
-  inspectJpeg: () => ({ width: 1080, height: 1350 }),
+  inspectJpeg: vi.fn(() => ({ width: 1080, height: 1350 })),
 }));
 
 const source = {
@@ -39,6 +40,7 @@ function fixture(states = ["scheduled"], photo: boolean | ((id: string) => boole
     ...source, video_id: `testVideo0${index + 1}`,
     article_id: source.article_id.slice(0, -12) + index.toString(16).padStart(12, "0"),
   });
+  const settings = { enabled: true };
   const staged: Array<{id: string; fingerprint: string; video_id: string; article_id: string; state: string}> = [];
   const rpc = vi.fn(async (name: string, args: Record<string, string>) => {
     if (name === "reserve_instagram_single") {
@@ -88,7 +90,7 @@ function fixture(states = ["scheduled"], photo: boolean | ((id: string) => boole
       update(value: object) { if (table === "instagram_single_settings") settingsUpdates.push(value); return q; },
       then(resolve: (v: object) => void) {
         if (table === "instagram_single_settings")
-          return resolve({ data: { automation_enabled: true, pilot_id: "pilot" } });
+          return resolve({ data: { automation_enabled: settings.enabled, pilot_id: "pilot" } });
         if (table === "youtube_editorial_sources") return resolve({ data: (typeof photo === "function" ? photo(selectedId) : photo) ? {
           cover_background: { title: "Teste", mime: "image/jpeg",
             path: `${selectedId}/backgrounds/e1d0a523-e954-4d92-be7e-ed93c565ef0e.jpg`, frameEvidence },
@@ -123,7 +125,7 @@ function fixture(states = ["scheduled"], photo: boolean | ((id: string) => boole
       return cache.has(path) ? { data: cache.get(path) } : { error: { statusCode: "404" } };
     } }) },
   } as unknown as Parameters<typeof prepareInstagramSingle>[0];
-  return { db, from, rpc, upload, generate, staged, cache, candidates, settingsUpdates };
+  return { db, from, rpc, upload, generate, staged, cache, candidates, settingsUpdates, settings };
 }
 
 describe("Independent Instagram artwork", () => {
@@ -272,4 +274,53 @@ it("uses a later exact-revision cached JPEG before generating an earlier source"
   expect(f.staged[0].article_id).toBe(f.candidates[1].article_id);
   expect(f.generate).not.toHaveBeenCalled();
   expect(f.upload).toHaveBeenCalledTimes(1);
+});
+
+
+it("rejects unverified landscape headers without decoding or composing the photo", async () => {
+  const f = fixture([]);
+  vi.mocked(composeNativeInstagramCover).mockClear();
+  vi.mocked(inspectJpeg).mockReturnValueOnce({ width: 1920, height: 1080 });
+  await expect(queueNextInstagramSingle(f.db, "https://db.example")).resolves.toEqual({ status: "source_requires_review" });
+  expect(composeNativeInstagramCover).not.toHaveBeenCalled();
+  expect(f.generate).not.toHaveBeenCalled();
+  expect(f.upload).not.toHaveBeenCalled();
+});
+
+it("honors a pause during the free scan before claiming a budget or calling the provider", async () => {
+  const f = fixture([]);
+  vi.mocked(composeNativeInstagramCover).mockImplementationOnce(async () => {
+    f.settings.enabled = false;
+    throw Error("instagram_cover_ratio_invalid");
+  });
+  await expect(queueNextInstagramSingle(f.db, "https://db.example", f.generate))
+    .resolves.toEqual({ status: "paused" });
+  expect(f.generate).not.toHaveBeenCalled();
+  expect(f.upload).not.toHaveBeenCalled();
+});
+
+it("restores a paid background during the free scan and schedules it without AI", async () => {
+  const f = fixture([], false);
+  const key = await automaticArtworkKey(article as unknown as EditorialArticle);
+  f.cache.set(key + ".attempt.json", new Blob(["claimed"]));
+  f.cache.set(key + ".background.json", new Blob([JSON.stringify({
+    articleId: article.id, revision: article.revision, background: "data:image/jpeg;base64,AQID",
+  })]));
+  await expect(queueNextInstagramSingle(f.db, "https://db.example", f.generate))
+    .resolves.toMatchObject({ status: "scheduled", reserved: 1 });
+  expect(f.generate).not.toHaveBeenCalled();
+  expect(f.upload.mock.calls.some(([path]) => path.startsWith("instagram-automatic-budget/"))).toBe(false);
+});
+
+
+it("passes a corrupt saved background to reach a later reusable source without spending", async () => {
+  const f = fixture([], true, undefined, 2);
+  const key = await automaticArtworkKey(article as unknown as EditorialArticle);
+  f.cache.set(key + ".attempt.json", new Blob(["claimed"]));
+  f.cache.set(key + ".background.json", new Blob(["{"]));
+  await expect(queueNextInstagramSingle(f.db, "https://db.example", f.generate))
+    .resolves.toMatchObject({ status: "scheduled", reserved: 1 });
+  expect(f.staged[0].article_id).toBe(f.candidates[1].article_id);
+  expect(f.generate).not.toHaveBeenCalled();
+  expect(f.cache.get(key + ".attempt.json")).toBeDefined();
 });

@@ -181,3 +181,70 @@ it("serves a valid cached JPEG even when its old attempt marker cannot be read",
   expect(f.writes).toEqual([]);
   expect(f.generate).not.toHaveBeenCalled();
 });
+
+
+it("recovers a paid background after rendering fails without another provider call or budget claim", async () => {
+  const f = fixture();
+  const background = "data:image/jpeg;base64,AQID";
+  const generate = vi.fn(async (_article, checkpoint) => {
+    await checkpoint(background);
+    throw Error("render_interrupted");
+  });
+  await expect(automaticInstagramArtwork(f.db, generate, f.now)(article)).rejects.toThrow("render_interrupted");
+  const quotaBefore = f.writes.filter(path => path.startsWith("instagram-automatic-budget/"));
+  const restore = vi.fn(async () => jpeg);
+  await expect(automaticInstagramArtwork(f.db, undefined, f.now, restore)(article)).resolves.toEqual(jpeg);
+  expect(restore).toHaveBeenCalledExactlyOnceWith(background, article);
+  expect(generate).toHaveBeenCalledTimes(1);
+  expect(f.writes.filter(path => path.startsWith("instagram-automatic-budget/"))).toEqual(quotaBefore);
+  await expect(automaticInstagramArtwork(f.db, undefined, f.now, restore)(article)).resolves.toEqual(jpeg);
+  expect(restore).toHaveBeenCalledTimes(1);
+});
+
+it.each(["invalid_json", "other_revision", "invalid_background", "render_rejected"])(
+  "never calls the provider again when a saved background is %s",
+  async failure => {
+    const f = fixture();
+    const key = await automaticArtworkKey(article);
+    f.files.set(key + ".attempt.json", new Blob(["uncertain"]));
+    f.files.set(key + ".background.json", new Blob([failure === "invalid_json" ? "{" : JSON.stringify({
+      articleId: article.id, revision: failure === "other_revision" ? 999 : article.revision,
+      background: failure === "invalid_background" ? "https://untrusted.example/image" : "data:image/jpeg;base64,AQID",
+    })]));
+    const restore = vi.fn(async () => { throw Error("cover_background_invalid"); });
+    await expect(automaticInstagramArtwork(f.db, f.generate, f.now, restore)(article))
+      .rejects.toThrow("instagram_auto_generation_invalid");
+    expect(f.generate).not.toHaveBeenCalled();
+    expect(f.writes).toEqual([]);
+  },
+);
+
+it("blocks rather than replaying a paid call when its background checkpoint cannot be persisted", async () => {
+  const f = fixture();
+  const upload = f.storage.upload.getMockImplementation()!;
+  f.storage.upload.mockImplementation(async (path, bytes, options) => path.endsWith(".background.json")
+    ? { error: { statusCode: "503" } } : upload(path, bytes, options));
+  const generate = vi.fn(async (_article, checkpoint) => { await checkpoint("data:image/jpeg;base64,AQID"); return jpeg; });
+  await expect(automaticInstagramArtwork(f.db, generate, f.now)(article)).rejects.toThrow("instagram_auto_generation_unconfirmed");
+  await expect(automaticInstagramArtwork(f.db, generate, f.now, async () => jpeg)(article)).rejects.toThrow("instagram_auto_generation_unconfirmed");
+  expect(generate).toHaveBeenCalledTimes(1);
+});
+
+
+it("two recovery workers reuse one saved background without a paid call or overwrite", async () => {
+  const f = fixture();
+  const key = await automaticArtworkKey(article);
+  f.files.set(key + ".attempt.json", new Blob(["claimed"]));
+  f.files.set(key + ".background.json", new Blob([JSON.stringify({
+    articleId: article.id, revision: article.revision, background: "data:image/jpeg;base64,AQID",
+  })]));
+  const restore = vi.fn(async () => jpeg);
+  const outcomes = await Promise.all([
+    automaticInstagramArtwork(f.db, undefined, f.now, restore)(article),
+    automaticInstagramArtwork(f.db, undefined, f.now, restore)(article),
+  ]);
+  expect(outcomes).toEqual([jpeg, jpeg]);
+  expect(f.generate).not.toHaveBeenCalled();
+  expect(f.writes.every(path => path === key + ".jpg")).toBe(true);
+  expect(f.files.has(key + ".attempt.json")).toBe(true);
+});

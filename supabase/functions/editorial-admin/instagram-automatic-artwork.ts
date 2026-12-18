@@ -8,6 +8,13 @@ import {
 } from "../_shared/editorial-cover.ts";
 
 const DAILY_GENERATION_LIMIT = 6;
+const BACKGROUND_MAX_BYTES = 12_000_200;
+type SaveBackground = (background: unknown) => Promise<void>;
+function assertBackground(background: unknown) {
+  if (typeof background !== "string" || background.length > 12_000_100 ||
+    !/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(background))
+    throw Error("instagram_auto_generation_invalid");
+}
 export const AUTOMATIC_ARTWORK_ERRORS = [
   "instagram_auto_generation_busy",
   "instagram_auto_generation_unconfirmed",
@@ -64,24 +71,25 @@ export async function automaticArtworkKey(article: EditorialArticle) {
 /** A run can create at most one image. A durable claim prevents a second paid call for that revision. */
 export function automaticInstagramArtwork(
   db: SupabaseClient,
-  generate?: (article: EditorialArticle) => Promise<Uint8Array>,
+  generate?: (article: EditorialArticle, checkpoint: SaveBackground) => Promise<Uint8Array>,
   now = () => new Date(),
+  restore?: (background: unknown, article: EditorialArticle) => Promise<Uint8Array>,
 ) {
   let spent = false;
   const storage = db.storage.from(COVER_BUCKET);
-  async function read(path: string) {
+  async function read(path: string, maxBytes = COVER_MAX_BYTES) {
     const result = await storage.download(path);
     if (result.error) {
       if (missing(result.error)) return null;
       throw Error("instagram_asset_read_failed");
     }
-    if (!result.data || result.data.size > COVER_MAX_BYTES)
+    if (!result.data || result.data.size > maxBytes)
       throw Error("instagram_asset_read_failed");
     return new Uint8Array(await result.data.arrayBuffer());
   }
   return async (article: EditorialArticle) => {
     const prefix = await automaticArtworkKey(article);
-    // The cache-only scan has no writes. Read both objects concurrently so a long
+    // This scan admits no paid work. Read both objects concurrently so a long
     // list of pending sources does not consume the scheduler's 110-second timeout.
     // A valid JPEG remains authoritative even if its old attempt marker is unreadable.
     const cached = !generate ? await Promise.allSettled([
@@ -95,7 +103,30 @@ export function automaticInstagramArtwork(
     }
     if (cached?.[1].status === "rejected") throw cached[1].reason;
     const previousAttempt = cached?.[1].status === "fulfilled" ? cached[1].value : await read(prefix + ".attempt.json");
-    if (previousAttempt) throw Error("instagram_auto_generation_unconfirmed");
+    if (previousAttempt) {
+      // Rendering can run out of CPU after a paid response. Recover its durable
+      // background rather than replaying the provider request or deleting the claim.
+      const raw = restore ? await read(prefix + ".background.json", BACKGROUND_MAX_BYTES) : null;
+      if (!raw) throw Error("instagram_auto_generation_unconfirmed");
+      let savedBackground;
+      try { savedBackground = JSON.parse(new TextDecoder().decode(raw)); }
+      catch { throw Error("instagram_auto_generation_invalid"); }
+      if (savedBackground?.articleId !== article.id || savedBackground?.revision !== article.revision)
+        throw Error("instagram_auto_generation_invalid");
+      assertBackground(savedBackground.background);
+      let bytes: Uint8Array;
+      try { bytes = await restore!(savedBackground.background, article); }
+      catch { throw Error("instagram_auto_generation_invalid"); }
+      assertArtwork(bytes);
+      const saved = await storage.upload(prefix + ".jpg", bytes, { contentType: "image/jpeg", upsert: false });
+      if (saved.error) {
+        const completed = await read(prefix + ".jpg");
+        if (!completed) throw Error("instagram_auto_generation_unconfirmed");
+        assertArtwork(completed);
+        return completed;
+      }
+      return bytes;
+    }
     // A read-only pass can reuse exact-revision artwork without admitting paid work.
     if (!generate) throw Error("instagram_auto_generation_pending");
     if (spent) throw Error("instagram_auto_generation_pending");
@@ -146,7 +177,13 @@ export function automaticInstagramArtwork(
     }
 
     spent = true;
-    const bytes = await generate(article);
+    const bytes = await generate(article, async (background) => {
+      assertBackground(background);
+      const saved = await storage.upload(prefix + ".background.json",
+        JSON.stringify({ articleId: article.id, revision: article.revision, background }),
+        { contentType: "application/json", upsert: false });
+      if (saved.error) throw Error("instagram_auto_generation_unconfirmed");
+    });
     assertArtwork(bytes);
     const saved = await storage.upload(prefix + ".jpg", bytes, {
       contentType: "image/jpeg",
