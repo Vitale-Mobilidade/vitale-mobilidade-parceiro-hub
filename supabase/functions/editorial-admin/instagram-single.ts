@@ -19,6 +19,7 @@ import { automaticInstagramArtwork, AUTOMATIC_ARTWORK_ERRORS } from "./instagram
 import type { FrameEvidence } from "../_shared/cover-framing.ts";
 import { readPublishedCoverSource } from "../_shared/published-cover-source.ts";
 import type { InstagramSingleDashboard } from "../_shared/instagram-single-contract.ts";
+import { INSTAGRAM_PREPARATION_BATCH, readInstagramPreparationSources, type InstagramPreparationSource } from "./instagram-preparation-sources.ts";
 
 type Source = NonNullable<InstagramSingleDashboard["source"]>;
 const pick =
@@ -100,14 +101,15 @@ async function findSources(db: SupabaseClient, limit = 1): Promise<Source[]> {
     ),
   );
   const candidates: Source[] = [];
-  for (let offset = 0; offset < 1000; offset += 50) {
+  const pageSize = 250;
+  for (let offset = 0; offset < 1000; offset += pageSize) {
     const result = await db
       .from("instagram_carousel_sources")
       .select("video_id,article_id,article_title")
       .order("video_date", { ascending: false })
       .order("published_at", { ascending: false })
       .order("article_id", { ascending: false })
-      .range(offset, offset + 49);
+      .range(offset, offset + pageSize - 1);
     if (result.error) throw Error("instagram_source_read_failed");
     for (const row of result.data ?? []) {
       if (excluded.has(row.video_id) || articles.has(row.article_id)) continue;
@@ -116,7 +118,7 @@ async function findSources(db: SupabaseClient, limit = 1): Promise<Source[]> {
       articles.add(row.article_id);
       if (candidates.length === limit) return candidates;
     }
-    if ((result.data?.length ?? 0) < 50) return candidates;
+    if ((result.data?.length ?? 0) < pageSize) return candidates;
   }
   throw Error("instagram_source_limit");
 }
@@ -324,8 +326,12 @@ async function prepareInstagramSource(
   db: SupabaseClient,
   s: Source,
   render: (article: EditorialArticle) => Promise<Uint8Array>,
+  snapshot?: InstagramPreparationSource,
 ) {
-  const [article, eligible] = await Promise.all([
+  const [article, eligible] = snapshot ? [
+    { data: snapshot.article, error: null },
+    { data: { transcript: snapshot.transcript }, error: null },
+  ] : await Promise.all([
     db
       .from("editorial_articles")
       .select("*")
@@ -422,7 +428,13 @@ export async function queueNextInstagramSingle(db: SupabaseClient, origin: strin
   const partial = (remaining: string) => reservations.length
     ? { status: "scheduled", dueAt: reservations[0], reserved: reservations.length, remaining }
     : { status: remaining };
-  for (const source of candidates) {
+  let snapshots = new Map<string, InstagramPreparationSource>();
+  for (let index = 0; index < candidates.length; index++) {
+    if (index % INSTAGRAM_PREPARATION_BATCH === 0)
+      snapshots = await readInstagramPreparationSources(db, candidates.slice(index, index + INSTAGRAM_PREPARATION_BATCH));
+    const source = candidates[index];
+    const snapshot = snapshots.get(source.article_id);
+    if (!snapshot) throw Error("instagram_source_missing");
     let prepared;
     try {
       prepared = await prepareInstagramSource(db, source, async (article) => {
@@ -434,7 +446,7 @@ export async function queueNextInstagramSingle(db: SupabaseClient, origin: strin
             "instagram_framing_review_required"].includes(code)) throw error;
           return generatedArtwork(article);
         }
-      });
+      }, snapshot);
     } catch (error) {
       const code = error instanceof Error ? error.message : "";
       if (code === "instagram_queue_changed" || code === "instagram_source_changed") return partial("queue_changed");
