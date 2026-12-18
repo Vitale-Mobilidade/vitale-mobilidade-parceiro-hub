@@ -156,3 +156,28 @@ it("cache-only reads never admit a paid request, budget write or source claim", 
   await expect(automaticInstagramArtwork(f.db)(article)).resolves.toEqual(jpeg);
   expect(f.writes).toEqual([]);
 });
+
+
+it("starts both cache-only reads together and fails closed if the marker is unavailable", async () => {
+  const f = fixture();
+  const key = await automaticArtworkKey(article);
+  let finishJpeg!: (value: { data: null; error: { statusCode: string } }) => void;
+  f.storage.download.mockImplementation(async (path: string) => {
+    if (path.endsWith(".jpg")) return new Promise(resolve => { finishJpeg = resolve; });
+    finishJpeg({ data: null, error: { statusCode: "404" } });
+    return { data: null, error: { statusCode: "503" } };
+  });
+  await expect(automaticInstagramArtwork(f.db)(article)).rejects.toThrow("instagram_asset_read_failed");
+  expect(f.storage.download.mock.calls.map(([path]) => path)).toEqual([key + ".jpg", key + ".attempt.json"]);
+  expect(f.writes).toEqual([]);
+});
+
+it("serves a valid cached JPEG even when its old attempt marker cannot be read", async () => {
+  const f = fixture();
+  f.storage.download.mockImplementation(async path => path.endsWith(".jpg")
+    ? { data: new Blob([jpeg]), error: null }
+    : { data: null, error: { statusCode: "503" } });
+  await expect(automaticInstagramArtwork(f.db)(article)).resolves.toEqual(jpeg);
+  expect(f.writes).toEqual([]);
+  expect(f.generate).not.toHaveBeenCalled();
+});
