@@ -95,3 +95,11 @@ Material de configuração preparado fora do checkout, em `~/.config/vitale-yout
 - Rollback: reverter o commit de código e reimplantar a versão anterior; pausar a retomada dos seis sem apagar fontes ou artigos. Preservar capturas e saídas concluídas para conciliação; nenhuma tentativa paga incerta deve ser repetida. Secret adicional pode permanecer inativo após reversão.
 
 Estado: preparação e autorização Google concluídas. Não houve merge, deploy ou geração paga. Liberação produtiva e retomada do lote aguardam autorização explícita nos termos de `docs/EXECUTION_GUARDRAILS.md` do checkout de referência.
+
+## Autorização do release e vídeos sem Bike no catálogo
+
+O responsável autorizou nesta thread: “pode publicar e fazer” e acrescentou que vídeos sem Bike na lista também precisam ser publicados. A autorização cobre o merge da PR191, configuração segura Analisa, deploy do backend/frontend e retomada dos seis vídeos com geração editorial e publicação após QA.
+
+A associação é opcional no contrato atual: `generateInto` aceita lista vazia e grava `primary_bike_id=null`; sem correspondência real no catálogo, a detecção pode retornar zero Bikes; `radarPlanIssue` não exige Radar quando não há ofertas associadas. A capa sem referência de produto usa o assunto editorial, sem inventar um modelo. Os testes de publicação para ambos os canais já usam artigo sem Bike associada e mantêm os gates factuais. Vídeos sem entidade do catálogo devem conservar o assunto da transcrição e publicar sem vínculo comercial inventado; não criar uma Bike nem bloquear por essa ausência.
+
+Checks remotos da PR191 antes do release: Vercel e Netlify preview aprovados; nenhum preview promovido. Rollback permanece `dd8660fb7879cbd67aa5c99a1e62841495ae7e05`, preservando todas as fontes e artigos. Estado desta atualização: release autorizado, execução em andamento.
