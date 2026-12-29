@@ -144,14 +144,22 @@ import {
 } from "../_shared/editorial-cover.ts";
 
 import { buildStrictVideoCatalog, VIDEO_SHEET_CSV_URL } from "../_shared/video-catalog.ts";
-import { captureYoutubeTranscript, readYoutubePodcastDescription, parseCaptionVtt, VITALE_YOUTUBE_CHANNEL } from "../_shared/youtube-transcript.ts";
-import { youtubeTokenProvider } from "../_shared/youtube-oauth.ts";
+import { captureYoutubeTranscript, readYoutubePodcastDescription, parseCaptionVtt, isAuthorizedYoutubeChannel, VITALE_YOUTUBE_CHANNEL } from "../_shared/youtube-transcript.ts";
+import { youtubeChannelTokenProvider } from "../_shared/youtube-oauth.ts";
 
-const youtubeAccessToken = youtubeTokenProvider({
-  clientId: Deno.env.get("YOUTUBE_CLIENT_ID") ?? "",
-  clientSecret: Deno.env.get("YOUTUBE_CLIENT_SECRET") ?? "",
-  refreshToken: Deno.env.get("YOUTUBE_REFRESH_TOKEN") ?? "",
+const youtubeAccessTokenForChannel = youtubeChannelTokenProvider({
+  primary: {
+    clientId: Deno.env.get("YOUTUBE_CLIENT_ID") ?? "",
+    clientSecret: Deno.env.get("YOUTUBE_CLIENT_SECRET") ?? "",
+    refreshToken: Deno.env.get("YOUTUBE_REFRESH_TOKEN") ?? "",
+  },
+  analisa: {
+    clientId: Deno.env.get("YOUTUBE_ANALISA_CLIENT_ID") ?? Deno.env.get("YOUTUBE_CLIENT_ID") ?? "",
+    clientSecret: Deno.env.get("YOUTUBE_ANALISA_CLIENT_SECRET") ?? Deno.env.get("YOUTUBE_CLIENT_SECRET") ?? "",
+    refreshToken: Deno.env.get("YOUTUBE_ANALISA_REFRESH_TOKEN") ?? "",
+  },
 });
+const youtubeAccessToken = () => youtubeAccessTokenForChannel(VITALE_YOUTUBE_CHANNEL);
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const AI_KEY = Deno.env.get("LOVABLE_API_KEY") ?? "";
@@ -1666,6 +1674,11 @@ export function stageError(code: string): string {
     transcript_required: "Cadastre a transcrição completa do vídeo.",
     portuguese_captions_pending: "O YouTube ainda não disponibilizou a legenda em português. Vamos verificar novamente em uma hora e gerar o artigo automaticamente quando a legenda estiver disponível. Você também pode tentar pelo formulário.",
     portuguese_captions_unavailable: "A legenda em português não pôde ser capturada. Tente Gerar artigo novamente ou informe a transcrição completa no modo manual.",
+    video_outside_authorized_channel: "Este vídeo pertence a um canal não habilitado. A captura aceita somente Vitale Mobilidade e Vitale Analisa; confira o link informado.",
+    youtube_analisa_authorization_required: "Conecte o canal Vitale Analisa ao Google para liberar a leitura das legendas. Após concluir a conexão, retome este vídeo em Gerar artigo.",
+    youtube_analisa_reconnect_required: "A autorização do Vitale Analisa expirou ou foi revogada. Reconecte esse canal ao Google e retome este vídeo em Gerar artigo.",
+    youtube_reconnect_required: "A autorização do YouTube expirou ou foi revogada. Reconecte o canal e retome este vídeo em Gerar artigo.",
+    youtube_channel_mismatch: "O canal conectado não corresponde ao vídeo. Confira o canal escolhido na autorização do Google antes de tentar novamente.",
     youtube_authorization_required: "A conexão do YouTube precisa ser renovada para capturar a legenda. Após reconectar, clique em Gerar artigo novamente.",
     video_not_available: "O vídeo ainda não está disponível para captura. Confira sua disponibilidade e tente Gerar artigo novamente.",
     source_retry_lookup_failed: "Não foi possível consultar a tentativa anterior. Nenhuma geração foi iniciada; tente novamente.",
@@ -1685,7 +1698,7 @@ function rejectedDraftCanResume(article: Body, source: Body | null, runs: Body[]
       runs.some(run => run.status !== "failed" || !(["ai_http_400", "ai_http_402", ...(manualBikesConfirmed ? ["article_bike_ambiguous"] : [])].includes(String(run.error_code))))) return false;
   const capture = source.capture as Record<string, unknown> | null;
   if (!capture || capture.source !== "youtube_captions" || capture.videoId !== article.video_id ||
-      capture.channelId !== VITALE_YOUTUBE_CHANNEL || typeof capture.originalVtt !== "string" ||
+      !isAuthorizedYoutubeChannel(capture.channelId) || typeof capture.originalVtt !== "string" ||
       typeof capture.transcript !== "string" || capture.transcript.length < 200) return false;
   try { return parseCaptionVtt(capture.originalVtt).transcript === capture.transcript; }
   catch { return false; }
@@ -1801,7 +1814,7 @@ function generateStream(req: Request, db: SupabaseClient, actor: Actor, body: Bo
             }
             reservedVideoId = id;
             send({ type: "progress", step: "Capturando transcrição original do YouTube…" });
-            capture = await captureYoutubeTranscript({ videoId: id, accessToken: await youtubeAccessToken() });
+            capture = await captureYoutubeTranscript({ videoId: id, accessToken: await youtubeAccessToken(), accessTokenForChannel: youtubeAccessTokenForChannel });
             const { error: captureError } = await db.from("youtube_editorial_sources").update({
               state: "generating", capture, captured_at: capture.capturedAt, caption_retry_at: null,
             }).eq("video_id", id);
@@ -2197,7 +2210,7 @@ async function finishQueuedRewrite(req: Request, db: SupabaseClient, actor: Acto
     const source = await db.from("youtube_editorial_sources").select("capture").eq("video_id", lease.video_id).maybeSingle();
     const capture = source.data?.capture as Body | undefined;
     if (source.error || !article || article.status !== "draft" || article.video_id !== lease.video_id || !video ||
-        capture?.videoId !== lease.video_id || capture?.channelId !== VITALE_YOUTUBE_CHANNEL ||
+        capture?.videoId !== lease.video_id || !isAuthorizedYoutubeChannel(capture?.channelId) ||
         typeof capture.originalVtt !== "string" || !capture.originalVtt.startsWith("WEBVTT") ||
         capture.transcript !== video.transcript) throw new Error("original_source_invalid");
     const ids = [article.primary_bike_id ?? video.primary_bike_id, ...(article.related_bike_ids?.length ? article.related_bike_ids : video.related_bike_ids ?? [])].filter(Boolean) as string[];
@@ -2348,7 +2361,7 @@ async function finishQueuedPublication(req: Request, db: SupabaseClient, actor: 
     const source = await db.from("youtube_editorial_sources").select("capture").eq("video_id", lease.video_id).maybeSingle();
     const capture = source.data?.capture as Body | undefined;
     if (source.error || !article || article.status !== "draft" || article.video_id !== lease.video_id || !video ||
-        capture?.videoId !== lease.video_id || capture?.channelId !== VITALE_YOUTUBE_CHANNEL ||
+        capture?.videoId !== lease.video_id || !isAuthorizedYoutubeChannel(capture?.channelId) ||
         typeof capture.originalVtt !== "string" || !capture.originalVtt.startsWith("WEBVTT") ||
         typeof video.transcript !== "string" || !video.transcript.trim() || capture.transcript !== video.transcript) throw new Error("original_source_invalid");
     article = await ensureLiteralPublicationEvidence(db, actor, article, video.transcript);
@@ -2873,6 +2886,20 @@ Deno.serve(async (req) => {
       const settings = await db.from("youtube_editorial_worker_settings").select("enabled,ai_retry_at").eq("singleton", true).maybeSingle();
       if (settings.error || inventory.error || sources.error || articles.error) throw new Error("queue_read_failed");
       const occupied = new Set([...(articles.data ?? []).map(row => row.video_id), ...(sources.data ?? []).map(row => row.video_id)]);
+      const failedCaptureIds = (sources.data ?? []).filter(row => row.state === "needs_review" && !row.caption_retry_at && !row.article_id && !row.captured_at).map(row => row.video_id).slice(0, 100);
+      const captureErrors = new Map<string, string>();
+      if (failedCaptureIds.length) {
+        const failures = await db.from("editorial_audit_logs").select("entity_id,detail")
+          .eq("action", "editorial_generation_failed").eq("entity_type", "video")
+          .in("entity_id", failedCaptureIds).order("created_at", { ascending: false }).limit(500);
+        if (!failures.error) for (const failure of failures.data ?? []) {
+          const code = (failure.detail as { code?: unknown } | null)?.code;
+          if (!captureErrors.has(failure.entity_id) && typeof code === "string" && /^[a-z][a-z0-9_]{2,80}$/.test(code))
+            captureErrors.set(failure.entity_id, code === "video_outside_authorized_channel"
+              ? "Na última tentativa, a captura foi bloqueada por uma restrição de canal. Para vídeos do Vitale Analisa, conclua a conexão desse canal e retome a geração."
+              : stageError(code));
+        }
+      }
       return json(req, {
         enabled: settings.data?.enabled === true,
         aiRetryAt: editorialAiRetryAt(settings.data?.ai_retry_at),
@@ -2883,6 +2910,7 @@ Deno.serve(async (req) => {
         reviewItems: (sources.data ?? []).filter(row => row.state === "needs_review" && !row.caption_retry_at).map(row => ({
           videoId: row.video_id, articleId: row.article_id,
           retryCapture: !row.article_id && !row.captured_at,
+          captureError: !row.article_id && !row.captured_at ? captureErrors.get(row.video_id) ?? null : null,
         })),
         done: (sources.data ?? []).filter(row => row.state === "done").length,
       });

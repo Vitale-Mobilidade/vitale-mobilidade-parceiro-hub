@@ -3,10 +3,21 @@ import { createServer } from "node:http";
 import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import {
+  isAuthorizedYoutubeChannel,
+  VITALE_YOUTUBE_CHANNEL,
+} from "../supabase/functions/_shared/youtube-transcript.ts";
+import { verifyYoutubeChannelAuthorization } from "../supabase/functions/_shared/youtube-oauth.ts";
 
 async function main() {
-  const [clientPath, privateOutput] = process.argv.slice(2);
+  const [
+    clientPath,
+    privateOutput,
+    expectedChannelId = VITALE_YOUTUBE_CHANNEL,
+  ] = process.argv.slice(2);
   if (!clientPath || !privateOutput) throw new Error("arguments_required");
+  if (!isAuthorizedYoutubeChannel(expectedChannelId))
+    throw new Error("unauthorized_channel");
   const document = JSON.parse(await readFile(clientPath, "utf8"));
   const client = document.installed;
   if (!client?.client_id || !client?.client_secret)
@@ -56,6 +67,10 @@ async function main() {
       const tokens = await response.json();
       if (!tokens.access_token || !tokens.refresh_token)
         throw new Error("offline_authorization_missing");
+      await verifyYoutubeChannelAuthorization(
+        tokens.access_token,
+        expectedChannelId,
+      );
       const output = resolve(privateOutput);
       await mkdir(dirname(output), { recursive: true, mode: 0o700 });
       await writeFile(
@@ -64,6 +79,7 @@ async function main() {
           ...tokens,
           client_id: client.client_id,
           client_secret: client.client_secret,
+          channel_id: expectedChannelId,
           authorized_at: new Date().toISOString(),
         }),
         { mode: 0o600, flag: "wx" },
@@ -72,10 +88,14 @@ async function main() {
         "Canal conectado para o teste de captura. Você pode fechar esta aba.",
       );
       console.log("youtube_authorization_saved");
-    } catch {
+    } catch (error) {
       res
         .writeHead(400)
-        .end("Não foi possível concluir a conexão. Nenhum artigo foi gerado.");
+        .end(
+          error instanceof Error && error.message === "youtube_channel_mismatch"
+            ? "O canal escolhido não corresponde ao canal solicitado. Reinicie a conexão e escolha o canal correto. Nenhuma credencial foi salva."
+            : "Não foi possível concluir a conexão. Nenhum artigo foi gerado.",
+        );
       console.error("youtube_authorization_failed");
       process.exitCode = 1;
     } finally {
