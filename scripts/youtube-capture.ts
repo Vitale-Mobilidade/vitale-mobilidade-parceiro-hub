@@ -26,7 +26,11 @@ async function main() {
       refreshToken: credentials.refresh_token,
     })();
   }
-  const capture = await captureYoutubeTranscript({ videoId, accessToken });
+  const capture = await captureYoutubeTranscript({
+    videoId,
+    accessToken,
+    expectedChannelId: credentials.channel_id,
+  });
   const directory = resolve(outputDirectory);
   await mkdir(directory, { recursive: true, mode: 0o700 });
   await writeFile(resolve(directory, `${videoId}.vtt`), capture.originalVtt, {

@@ -1,5 +1,14 @@
 /** Server-only adapter. Downloads existing captions; never calls a language model. */
 export const VITALE_YOUTUBE_CHANNEL = "UC9LuObKw8ZLoQBk6qHydEeg";
+export const VITALE_ANALISA_YOUTUBE_CHANNEL = "UC7dXUd7jwDpCkj709LWfIYg";
+export function isAuthorizedYoutubeChannel(
+  channelId: unknown,
+): channelId is string {
+  return (
+    channelId === VITALE_YOUTUBE_CHANNEL ||
+    channelId === VITALE_ANALISA_YOUTUBE_CHANNEL
+  );
+}
 const API = "https://www.googleapis.com/youtube/v3";
 const MAX_BYTES = 2_000_000;
 export class TranscriptError extends Error {
@@ -161,6 +170,8 @@ async function readCaptionBody(response: Response): Promise<string> {
 export async function captureYoutubeTranscript(input: {
   videoId: string;
   accessToken: string;
+  accessTokenForChannel?: (channelId: string) => Promise<string>;
+  expectedChannelId?: string;
   fetcher?: typeof fetch;
   now?: () => Date;
 }): Promise<CapturedTranscript> {
@@ -177,12 +188,19 @@ export async function captureYoutubeTranscript(input: {
   const videos = await videoResponse.json();
   const channelId = videos.items?.[0]?.snippet?.channelId;
   if (!channelId) throw new TranscriptError("video_not_available", true);
-  if (channelId !== VITALE_YOUTUBE_CHANNEL)
+  if (!isAuthorizedYoutubeChannel(channelId))
     throw new TranscriptError("video_outside_authorized_channel");
+  if (input.expectedChannelId && channelId !== input.expectedChannelId)
+    throw new TranscriptError("youtube_channel_mismatch");
+  const captionToken = input.accessTokenForChannel
+    ? await input.accessTokenForChannel(channelId)
+    : input.accessToken;
+  if (!captionToken)
+    throw new TranscriptError("youtube_authorization_required");
   const listResponse = await get(
     fetcher,
     `${API}/captions?part=snippet&videoId=${input.videoId}`,
-    input.accessToken,
+    captionToken,
   );
   const tracks = await listResponse.json();
   if (!Array.isArray(tracks.items))
@@ -211,7 +229,7 @@ export async function captureYoutubeTranscript(input: {
   const response = await get(
     fetcher,
     `${API}/captions/${encodeURIComponent(track.id)}?tfmt=vtt`,
-    input.accessToken,
+    captionToken,
   );
   if (Number(response.headers.get("content-length") ?? 0) > MAX_BYTES)
     throw new TranscriptError("captions_too_large");
@@ -231,12 +249,22 @@ export async function captureYoutubeTranscript(input: {
 }
 
 export async function readYoutubePodcastDescription(
-  videoId: string, accessToken: string, fetcher: typeof fetch = fetch,
+  videoId: string,
+  accessToken: string,
+  fetcher: typeof fetch = fetch,
 ): Promise<string> {
-  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) throw new TranscriptError("invalid_video_id");
-  const response = await get(fetcher, `${API}/videos?part=snippet&id=${videoId}`, accessToken);
+  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId))
+    throw new TranscriptError("invalid_video_id");
+  const response = await get(
+    fetcher,
+    `${API}/videos?part=snippet&id=${videoId}`,
+    accessToken,
+  );
   const video = (await response.json()).items?.[0];
-  if (video?.id !== videoId || video.snippet?.channelId !== VITALE_YOUTUBE_CHANNEL)
+  if (
+    video?.id !== videoId ||
+    !isAuthorizedYoutubeChannel(video.snippet?.channelId)
+  )
     throw new TranscriptError("video_outside_authorized_channel");
   const description = video.snippet.description;
   if (typeof description !== "string" || !description.trim())

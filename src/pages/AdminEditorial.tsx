@@ -108,7 +108,7 @@ export function AdminOverviewPage() {
 function Overview({ role }: { role: AdminRole }) {
   const youtube = useQuery({
     queryKey: ["admin", "youtube-status"],
-    queryFn: () => adminCall<{ enabled: boolean; aiRetryAt?: string | null; queued: number; running: number; review: number; done: number; waitingCaptions?: number; reviewItems?: { videoId: string; articleId: string | null; retryCapture: boolean }[] }>("youtube-status"),
+    queryFn: () => adminCall<{ enabled: boolean; aiRetryAt?: string | null; queued: number; running: number; review: number; done: number; waitingCaptions?: number; reviewItems?: { videoId: string; articleId: string | null; retryCapture: boolean; captureError?: string | null }[] }>("youtube-status"),
     enabled: role === "admin", refetchInterval: 30_000, retry: false,
   });
   const overview = useQuery({
@@ -154,7 +154,7 @@ function Overview({ role }: { role: AdminRole }) {
                 {item.articleId
                   ? <Link to="/admin/conteudos/$id" params={{ id: item.articleId }} className="font-semibold underline">Abrir artigo do vídeo {item.videoId}</Link>
                   : <Link to="/admin/conteudos/novo" search={{ video: item.videoId }} className="font-semibold underline">Retomar geração do vídeo {item.videoId}</Link>}
-                <p className="text-sm">{item.retryCapture ? "A transcrição não foi salva. Abra o formulário, escolha as bikes se desejar e clique em Gerar artigo para tentar a captura novamente." : "O conteúdo salvo foi preservado. Abra o artigo para continuar da etapa disponível."}</p>
+                <p className="text-sm">{item.retryCapture ? item.captureError ?? "A transcrição não foi salva. Abra o formulário, escolha as bikes se desejar e clique em Gerar artigo para tentar a captura novamente." : "O conteúdo salvo foi preservado. Abra o artigo para continuar da etapa disponível."}</p>
               </li>)}
             </ul>
           </Notice>}

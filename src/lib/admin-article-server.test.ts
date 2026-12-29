@@ -92,7 +92,7 @@ runInNewContext(code, {
       "../_shared/youtube-backlog.ts": backlog,
       "../_shared/cover-renderer/index.ts": { composeServerCover: (...args: unknown[]) => offlineCompose(...args) },
       "../_shared/youtube-transcript.ts": { ...transcriptAdapter, captureYoutubeTranscript: (...args: unknown[]) => offlineCapture(...args) },
-      "../_shared/youtube-oauth.ts": { ...oauthAdapter, youtubeTokenProvider: () => async () => "offline-access-token" },
+      "../_shared/youtube-oauth.ts": { ...oauthAdapter, youtubeChannelTokenProvider: () => async () => "offline-access-token" },
       "../_shared/bike-sheet.ts": { SHEET_NAME_ALIASES: {} },
     };
     if (!(name in modules)) throw new Error(`Unmocked import ${name}`);
@@ -748,7 +748,7 @@ describe("piloto integrado — planilha e captura no servidor", () => {
     await integrated(wrapped);
     expect(updates[0]).toEqual({ state: "generating", capture, captured_at: capture.capturedAt, caption_retry_at: null });
     expect(JSON.stringify(updates)).not.toContain("Resumo forjado");
-    expect(offlineCapture).toHaveBeenLastCalledWith({ videoId: "abcDEFG1234", accessToken: "offline-access-token" });
+    expect(offlineCapture).toHaveBeenLastCalledWith({ videoId: "abcDEFG1234", accessToken: "offline-access-token", accessTokenForChannel: expect.any(Function) });
   });
 
 });
@@ -884,8 +884,8 @@ describe("retomada restrita de rejeição sem saída", () => {
     expect(exports.rejectedDraftCanResume!(article, source, [{ status: "failed", error_code: "article_bike_ambiguous" }], true)).toBe(true);
     expect(exports.rejectedDraftCanResume!(article, source, [{ status: "failed", error_code: "article_bike_ambiguous" }])).toBe(false);
   });
-  it("permite somente fonte oficial íntegra e rejeição conhecida", () => {
-    expect(exports.rejectedDraftCanResume!(article, source, rejected)).toBe(true);
+  it.each([transcriptAdapter.VITALE_YOUTUBE_CHANNEL, transcriptAdapter.VITALE_ANALISA_YOUTUBE_CHANNEL])("permite somente fonte oficial íntegra e rejeição conhecida: %s", channelId => {
+    expect(exports.rejectedDraftCanResume!(article, { ...source, capture: { ...capture, channelId } }, rejected)).toBe(true);
   });
   it("não repete timeout, saída concluída, reserva concorrente ou artigo preenchido", () => {
     for (const runs of [[], [{ status: "failed", error_code: "timeout" }], [...rejected, { status: "completed" }]])
@@ -1125,8 +1125,8 @@ describe("automatic publication uses the leased daily pipeline", () => {
       expect(writes.some(write => write.table === "editorial_articles")).toBe(false);
     } finally { restore(); }
   });
-  it("publishes only after persisted QA and guards the exact draft revision", async () => {
-    const { db, writes, filters } = publicationDb(); const restore = mockChecks();
+  it.each([transcriptAdapter.VITALE_YOUTUBE_CHANNEL, transcriptAdapter.VITALE_ANALISA_YOUTUBE_CHANNEL])("publishes only after persisted QA and guards the exact draft revision: %s", async channelId => {
+    const { db, writes, filters } = publicationDb({ videoId: article.video_id, channelId, originalVtt: "WEBVTT\n", transcript, publicationRepairAttempted: true, publicationRepairCount: 2 }); const restore = mockChecks();
     const reviewer = vi.fn(async (..._args: unknown[]) => ({ pass: true, issues: [], cautionViolations: [], qualityScore: 90 })); exports.injectOfflineAI!(reviewer);
     try {
       const result = await exports.finishQueuedPublication!(req, db, { id: "owner" }, lease);
@@ -1377,4 +1377,21 @@ describe("agenda horária de legendas",()=>{
     expect(filters).toEqual(expect.arrayContaining([["state","needs_review"],["capture",null],["article_id",null]]));
     const due=filters.find(a=>a[0]==="caption_retry_at");expect(Date.parse(due[1])).toBeGreaterThanOrEqual(before);expect(Date.parse(due[1])).toBeLessThanOrEqual(Date.now());
   });
+});
+
+
+it("Admin reports the latest safe capture cause without exposing audit detail", async () => {
+  requestDatabase = { auth: { getUser: async () => ({ data: { user: { id: "actor" } }, error: null }) }, from: (table: string) => {
+    const data = table === "editorial_admin_memberships" ? { role: "admin", active: true } : table === "youtube_editorial_worker_settings" ? { enabled: true } : table === "youtube_editorial_sources" ? [
+      { video_id: "abcDEFG1234", state: "needs_review", article_id: null, captured_at: null, caption_retry_at: null }
+    ] : table === "editorial_audit_logs" ? [
+      { entity_id: "abcDEFG1234", detail: { code: "youtube_analisa_authorization_required", privateDetail: "must-not-leak" } },
+      { entity_id: "abcDEFG1234", detail: { code: "video_outside_authorized_channel" } }
+    ] : [];
+    const chain = { select: () => chain, eq: () => chain, neq: () => chain, in: () => chain, order: () => chain, limit: () => chain, maybeSingle: async () => ({ data, error: null }), then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data, error: null }).then(resolve) }; return chain;
+  } };
+  const req = new Request("https://test.invalid", { method: "POST", headers: { Authorization: "Bearer offline-token", "Content-Type": "application/json" }, body: JSON.stringify({ action: "youtube-status" }) });
+  const result = await (await servedHandler(req)).json();
+  expect(result.reviewItems[0]).toMatchObject({ retryCapture: true, captureError: expect.stringContaining("Conecte o canal Vitale Analisa") });
+  expect(JSON.stringify(result)).not.toContain("must-not-leak");
 });

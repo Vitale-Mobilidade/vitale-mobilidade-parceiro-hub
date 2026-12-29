@@ -2,10 +2,10 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { AdminOverviewPage } from "../pages/AdminEditorial";
-const worker = vi.hoisted(() => ({ aiRetryAt: null as string | null }));
+const worker = vi.hoisted(() => ({ aiRetryAt: null as string | null, captureError: null as string | null }));
 vi.mock("@/components/admin/AdminShell",()=>({AdminShell:({children}:{children:(role:string)=>React.ReactNode})=>children("admin")}));
 vi.mock("@tanstack/react-router",()=>({Link:({children,to,params,search}:any)=><a href={params?to.replace("$id",params.id):search?`${to}?video=${search.video}`:to}>{children}</a>,useNavigate:()=>vi.fn()}));
-vi.mock("@tanstack/react-query",()=>({useQueryClient:()=>({}),useQuery:({queryKey}:any)=>({data:queryKey[1]==="youtube-status"?{enabled:true,aiRetryAt:worker.aiRetryAt,review:2,reviewItems:[{videoId:"abcDEFG1234",articleId:null,retryCapture:true},{videoId:"xyzDEFG1234",articleId:"saved-draft",retryCapture:false}]}:undefined})}));
+vi.mock("@tanstack/react-query",()=>({useQueryClient:()=>({}),useQuery:({queryKey}:any)=>({data:queryKey[1]==="youtube-status"?{enabled:true,aiRetryAt:worker.aiRetryAt,review:2,reviewItems:[{videoId:"abcDEFG1234",articleId:null,retryCapture:true,captureError:worker.captureError},{videoId:"xyzDEFG1234",articleId:"saved-draft",retryCapture:false}]}:undefined})}));
 vi.mock("@/lib/videos.functions",()=>({getSheetVideoCatalog:vi.fn(),safeVideos:vi.fn()}));
 vi.mock("@/lib/bikes-discovery.functions",()=>({getBikesDiscovery:vi.fn()}));
 vi.mock("@/lib/editorial.functions",()=>({getPublishedArticles:vi.fn()}));
@@ -25,4 +25,13 @@ it("exibe busca ativa e nova tentativa em horário de São Paulo durante a pausa
   } finally {
     worker.aiRetryAt = null;
   }
+});
+
+it("explains channel authorization instead of recommending a blind capture retry", () => {
+  worker.captureError = "Conecte o canal Vitale Analisa ao Google para liberar a leitura das legendas.";
+  try {
+    const html = renderToStaticMarkup(<AdminOverviewPage />);
+    expect(html).toContain(worker.captureError);
+    expect(html).not.toContain("A transcrição não foi salva");
+  } finally { worker.captureError = null; }
 });
