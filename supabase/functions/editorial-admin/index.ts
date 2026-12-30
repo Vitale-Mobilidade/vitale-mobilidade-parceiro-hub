@@ -65,6 +65,27 @@ async function readAutomaticVideoCatalog(db: SupabaseClient, csv: string) {
   return buildStrictVideoCatalog(csv, data);
 }
 
+/** A valid filtered export cannot erase a previously imported, active pending video. */
+async function importedVideoForGeneration(db: SupabaseClient, videoId: string): Promise<ReturnType<typeof buildStrictVideoCatalog>[number] | null> {
+  const [video, inventory] = await Promise.all([
+    db.from("editorial_videos").select("youtube_id,title,youtube_url,published_on,thumbnail_url,primary_bike_id,related_bike_ids,status")
+      .eq("youtube_id", videoId).maybeSingle(),
+    db.from("youtube_editorial_inventory").select("video_id,historical").eq("video_id", videoId).maybeSingle(),
+  ]);
+  if (video.error || inventory.error) throw new Error("imported_video_lookup_failed");
+  const row = video.data;
+  if (!row || row.youtube_id !== videoId || row.status !== "active" ||
+      typeof row.title !== "string" || row.title.trim().length < 3 ||
+      row.youtube_url !== `https://www.youtube.com/watch?v=${videoId}` ||
+      inventory.data?.video_id !== videoId || inventory.data.historical !== false) return null;
+  return {
+    videoId, title: row.title.trim(), date: row.published_on ?? null,
+    url: row.youtube_url, thumbnail: row.thumbnail_url ?? "",
+    bikeIds: [...new Set([row.primary_bike_id, ...(row.related_bike_ids ?? [])].filter((id: unknown): id is string => typeof id === "string" && Boolean(id)))],
+    unmatched: [],
+  };
+}
+
 /** Sheet reconciliation is shared by hourly, manual Admin sync and initial backlog activation. */
 async function refreshYoutubeQueue(db: SupabaseClient, actor: Actor) {
   const snapshot = await fetch(VIDEO_SHEET_CSV_URL, { signal: AbortSignal.timeout(15_000) });
@@ -1681,6 +1702,7 @@ export function stageError(code: string): string {
     youtube_channel_mismatch: "O canal conectado não corresponde ao vídeo. Confira o canal escolhido na autorização do Google antes de tentar novamente.",
     youtube_authorization_required: "A conexão do YouTube precisa ser renovada para capturar a legenda. Após reconectar, clique em Gerar artigo novamente.",
     video_not_available: "O vídeo ainda não está disponível para captura. Confira sua disponibilidade e tente Gerar artigo novamente.",
+    imported_video_lookup_failed: "Não foi possível consultar o vídeo já importado. Nenhum artigo foi gerado; tente novamente.",
     source_retry_lookup_failed: "Não foi possível consultar a tentativa anterior. Nenhuma geração foi iniciada; tente novamente.",
     source_retry_claim_failed: "Não foi possível retomar a captura. Nenhuma geração foi iniciada; tente novamente.",
     source_reservation_failed: "Não foi possível reservar a geração. Nenhuma chamada de IA foi iniciada; tente novamente.",
@@ -1764,7 +1786,11 @@ function generateStream(req: Request, db: SupabaseClient, actor: Actor, body: Bo
           const snapshot = await fetch(VIDEO_SHEET_CSV_URL, { signal: AbortSignal.timeout(15_000) });
           if (!snapshot.ok) throw new Error("video_sheet_unavailable");
           const videos = await readAutomaticVideoCatalog(db, await snapshot.text());
-          const selected = videos.find((video) => video.videoId === id);
+          let selected = videos.find((video) => video.videoId === id);
+          if (!selected) {
+            selected = await importedVideoForGeneration(db, id) ?? undefined;
+            if (selected) send({ type: "progress", step: "Retomando o vídeo já importado no catálogo…" });
+          }
           if (!selected) return fail("Vídeo não encontrado na planilha. Nenhum artigo foi gerado.");
           // Manual choices always win; an incomplete sheet falls back to grounded detection.
           let explicitBikeIds: string[] | undefined;

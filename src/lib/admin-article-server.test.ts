@@ -24,7 +24,7 @@ import * as relevance from "../../supabase/functions/_shared/bike-relevance";
 // Deno.serve is intercepted and neither credentials nor real connections exist.
 const source = readFileSync(new URL("../../supabase/functions/editorial-admin/index.ts", import.meta.url), "utf8");
 const code = ts.transpileModule(
-  `${source}\nexport { editorialProgressResponse, bikeCandidates, dueCaptionRetry, reclaimFailedCapture, rejectedDraftCanResume, generateStream, generateInto, stageStream, coverGenerate, coverPreview, generateAutomaticCover, finishQueuedCover, finishQueuedRewrite, finishQueuedCoverRender, finishQueuedPublication, ensureLiteralPublicationEvidence };\nexport function injectOfflineCover(generate, apply) { const previous = [coverGenerate, coverApply]; coverGenerate = generate; coverApply = apply; return () => { [coverGenerate, coverApply] = previous; }; }\nexport function injectPublicationChecks(check, preview, corpus) { const previous = [validate, coverPreview, readDiversityCorpus]; validate = check; coverPreview = preview; readDiversityCorpus = corpus; return () => { [validate, coverPreview, readDiversityCorpus] = previous; }; }\nexport function injectOfflineWriter(mock) { const previous = generateInto; generateInto = mock; return () => { generateInto = previous; }; }\nexport function injectOfflineAI(mock) { aiStructured = mock; }`,
+  `${source}\nexport { importedVideoForGeneration, editorialProgressResponse, bikeCandidates, dueCaptionRetry, reclaimFailedCapture, rejectedDraftCanResume, generateStream, generateInto, stageStream, coverGenerate, coverPreview, generateAutomaticCover, finishQueuedCover, finishQueuedRewrite, finishQueuedCoverRender, finishQueuedPublication, ensureLiteralPublicationEvidence };\nexport function injectOfflineCover(generate, apply) { const previous = [coverGenerate, coverApply]; coverGenerate = generate; coverApply = apply; return () => { [coverGenerate, coverApply] = previous; }; }\nexport function injectPublicationChecks(check, preview, corpus) { const previous = [validate, coverPreview, readDiversityCorpus]; validate = check; coverPreview = preview; readDiversityCorpus = corpus; return () => { [validate, coverPreview, readDiversityCorpus] = previous; }; }\nexport function injectOfflineWriter(mock) { const previous = generateInto; generateInto = mock; return () => { generateInto = previous; }; }\nexport function injectOfflineAI(mock) { aiStructured = mock; }`,
   {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   },
@@ -37,6 +37,7 @@ const integrationEnv: Record<string, string> = {};
 const offlineCapture = vi.fn();
 const offlineCompose = vi.fn();
 const exports: {
+  importedVideoForGeneration?: (db: unknown, videoId: string) => Promise<videoCatalog.VideoItem | null>;
   editorialProgressResponse?: (req: Request, run: (send: (event: unknown) => void) => Promise<void>) => Response;
   bikeCandidates?: (db: unknown) => Promise<automation.BikeCandidate[]>;
   dueCaptionRetry?: (db: unknown) => Promise<any>;
@@ -656,10 +657,42 @@ describe("piloto integrado — planilha e captura no servidor", () => {
   });
   it("vídeo ausente da planilha nunca usa o título ou resumo enviado pelo cliente", async () => {
     offlineFetch = vi.fn(async () => new Response(csv.replaceAll("abcDEFG1234", "xyzDEFG1234")));
-    const db = database();
+    const db = { from: vi.fn(() => { const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: null, error: null }) }; return q; }) };
+    offlineCapture.mockClear();
     expect(await integrated(db)).toContain("Vídeo não encontrado na planilha");
-    expect(db.from).not.toHaveBeenCalled();
+    expect(offlineCapture).not.toHaveBeenCalled();
   });
+
+  it("retoma fonte já importada ausente do CSV sem exigir uma Bike no catálogo", async () => {
+    offlineFetch = vi.fn(async () => new Response(csv.replaceAll("abcDEFG1234", "xyzDEFG1234")));
+    const capture = { videoId: "abcDEFG1234", source: "youtube_captions", channelId: transcriptAdapter.VITALE_ANALISA_YOUTUBE_CHANNEL, capturedAt: "2026-12-30T15:00:00Z", originalVtt: "WEBVTT original", transcript: "Transcrição original íntegra. ".repeat(30) };
+    offlineCapture.mockClear().mockResolvedValueOnce(capture);
+    const base = database();
+    const updates: Record<string, unknown>[] = [];
+    const registered = { youtube_id: "abcDEFG1234", title: "Modelo sem cadastro", youtube_url: "https://www.youtube.com/watch?v=abcDEFG1234", status: "active", primary_bike_id: null, related_bike_ids: [] };
+    const db = { from: (table: string) => {
+      if (["editorial_videos", "youtube_editorial_inventory"].includes(table)) {
+        const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ error: null, data: table === "editorial_videos" ? registered : { video_id: registered.youtube_id, historical: false } }) }; return q;
+      }
+      if (table === "youtube_editorial_sources") return { insert: async () => ({ error: null }), update: (patch: Record<string, unknown>) => { updates.push(patch); return { eq: async () => ({ error: null }) }; } };
+      if (table === "bikes") return { select: async () => ({ error: { message: "offline_stop_after_capture" } }) };
+      return base.from(table);
+    } };
+    const result = await integrated(db);
+    expect(result).toContain("Retomando o vídeo já importado");
+    expect(updates[0]).toMatchObject({ state: "generating", capture });
+    expect(JSON.stringify(updates)).not.toContain("Resumo forjado");
+    expect(offlineCapture).toHaveBeenCalledExactlyOnceWith({ videoId: registered.youtube_id, accessToken: "offline-access-token", accessTokenForChannel: expect.any(Function) });
+  });
+  it("snapshot inválido não autoriza fallback ao catálogo persistido", async () => {
+    offlineFetch = vi.fn(async () => new Response("HTML de erro"));
+    offlineCapture.mockClear();
+    const db = database();
+    expect(await integrated(db)).toContain('"type":"error"');
+    expect(db.from.mock.calls.map(([table]) => table)).toEqual(["editorial_audit_logs"]);
+    expect(offlineCapture).not.toHaveBeenCalled();
+  });
+
   it("bikes desconhecidas não bloqueiam reutilização de artigo existente", async () => {
     offlineFetch = vi.fn(async () => new Response(csv.replace("V9 Max", "modelo inexistente")));
     const original = database({ id: "existing", status: "published" });
@@ -1394,4 +1427,27 @@ it("Admin reports the latest safe capture cause without exposing audit detail", 
   const result = await (await servedHandler(req)).json();
   expect(result.reviewItems[0]).toMatchObject({ retryCapture: true, captureError: expect.stringContaining("Conecte o canal Vitale Analisa") });
   expect(JSON.stringify(result)).not.toContain("must-not-leak");
+});
+
+
+describe("retomada privada de metadados já importados", () => {
+  const id = "abcDEFG1234";
+  const video = { youtube_id: id, title: "Bike sem cadastro", youtube_url: `https://www.youtube.com/watch?v=${id}`, status: "active", primary_bike_id: null, related_bike_ids: [] };
+  const inventory = { video_id: id, historical: false };
+  function importedDb(row: unknown = video, item: unknown = inventory, error: unknown = null) {
+    return { from: (table: string) => { const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: table === "editorial_videos" ? row : item, error }) }; return q; } };
+  }
+  it("aceita zero Bikes e não inventa uma associação", async () => {
+    expect(await exports.importedVideoForGeneration!(importedDb(), id)).toMatchObject({ videoId: id, title: video.title, bikeIds: [], unmatched: [] });
+  });
+  it.each([
+    [null, inventory], [video, null], [video, { ...inventory, historical: true }],
+    [{ ...video, status: "archived" }, inventory], [{ ...video, youtube_url: "https://third-party.invalid/" }, inventory],
+    [{ ...video, youtube_id: "xyzDEFG1234" }, inventory], [{ ...video, title: "" }, inventory],
+  ])("rejeita vídeo não elegível, histórico ou metadado divergente", async (row, item) => {
+    expect(await exports.importedVideoForGeneration!(importedDb(row, item), id)).toBeNull();
+  });
+  it("erro de banco nunca vira autorização para gerar", async () => {
+    await expect(exports.importedVideoForGeneration!(importedDb(video, inventory, { code: "offline" }), id)).rejects.toThrow("imported_video_lookup_failed");
+  });
 });
