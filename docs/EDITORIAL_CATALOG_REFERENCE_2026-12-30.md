@@ -31,3 +31,7 @@ Trade-off: um item pode ocupar até metade do teto já existente; requisições 
 | PMO e QA | Pass | 12 testes dirigidos; lint sem erros (prettier desativado nos arquivos legados não formatados); pnpm validate: TypeScript, 71 testes e build cliente/SSR. |
 
 Release backend-only autorizado no mesmo lote; nenhum outro canal ou arte existente será regenerado. Rollback: revert deste commit e retenção do ranking.
+
+## Recibo de ativação
+
+PR194 integrada em main (39fcfaa1241fe41d9e39db2985744eb8fa993759); backend implantado em 30/12 15:17:02 UTC, source hash 685f75f258b3675ab71c6c83051e264bacfabacfa9bb2c3ad702fd41a56cfced. O ranking retomou por CAS auditado depois de comprovar zero eventos de chamada de imagem; a capa foi gerada e salva normalmente. Nenhuma alteração de foto original, associação ou teto agregado. Resultado editorial final em EDITORIAL_BATCH_OPERATIONS_2026-12-30.md.

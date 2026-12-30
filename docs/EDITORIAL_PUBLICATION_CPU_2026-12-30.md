@@ -33,3 +33,7 @@ Trade-off: o relatório deixa de contar peers que nunca foram enviados ao reviso
 | PMO e QA | Pass no escopo local | 128 testes dirigidos; lint direcionado, diff check e pnpm validate71/TypeScript/build passaram. |
 
 A entrega produtiva continua condicionada ao QA final do ranking e dos demais rascunhos; somente implantar esta mitigação não comprova sucesso da publicação.
+
+## Recibo e validação produtiva
+
+PR195 integrada em main d566fa94b2010b8e580e5f290dd34a983a015a6f e backend implantado em 30/12 15:41:26 UTC, hash 683fae07a351c027d83b3a19deb0008f0564e908c242c8e080d0d7a62a6a77c1. O QA do ranking concluiu após a mitigação e persistiu os apontamentos factuais; após correções auditadas de nomes/ordenação, o ranking foi publicado com QA aprovado. Os 12 artigos do lote estão publicados. Ver fechamento em EDITORIAL_BATCH_OPERATIONS_2026-12-30.md.
