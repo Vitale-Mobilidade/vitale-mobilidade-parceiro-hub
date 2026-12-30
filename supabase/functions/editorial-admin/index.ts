@@ -148,7 +148,7 @@ import {
   youtubeThumbnailUrl,
   type BikeCandidate,
 } from "../_shared/editorial-automation.ts";
-import { COVER_MODEL, coverPayload, catalogCoverParts, validatedCoverReference, type CoverPurpose } from "../_shared/editorial-cover-payload.ts";
+import { CATALOG_COVER_REFERENCE_MAX_BYTES, COVER_MODEL, coverPayload, catalogCoverParts, validatedCoverReference, type CoverPurpose } from "../_shared/editorial-cover-payload.ts";
 import { SHEET_NAME_ALIASES } from "../_shared/bike-sheet.ts";
 import {
   COVER_BUCKET,
@@ -2108,7 +2108,7 @@ async function coverGenerate(
         if (!bike || !asset?.storage_path || !["image/jpeg", "image/png", "image/webp"].includes(asset.content_type))
           throw new Error("bike_reference_missing");
         const { data: file, error } = await db.storage.from("bike-images").download(asset.storage_path);
-        if (error || !file || file.size < 1 || file.size > 2_000_000 || (totalBytes += file.size) > 8_000_000)
+        if (error || !file || file.size < 1 || file.size > CATALOG_COVER_REFERENCE_MAX_BYTES || (totalBytes += file.size) > 8_000_000)
           throw new Error("bike_reference_size");
         bikeReferences.push(...catalogCoverParts(id, bike.name, id === article.primary_bike_id,
           new Uint8Array(await file.arrayBuffer()), asset.content_type));

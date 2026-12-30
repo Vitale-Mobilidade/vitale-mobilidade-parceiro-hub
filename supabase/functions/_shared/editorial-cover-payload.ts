@@ -5,6 +5,7 @@ import {
   PODCAST_COVER_PROMPT,
   isAllowedCoverThumbnail,
 } from "./editorial-cover.ts";
+export const CATALOG_COVER_REFERENCE_MAX_BYTES = 4_000_000;
 export const COVER_MODEL = "google/gemini-3.1-flash-image";
 export type CoverPart = {
   type: string;
@@ -36,7 +37,7 @@ export function catalogCoverParts(
   if (
     !["image/jpeg", "image/png", "image/webp"].includes(mime) ||
     !bytes.length ||
-    bytes.length > 2_000_000
+    bytes.length > CATALOG_COVER_REFERENCE_MAX_BYTES
   )
     throw Error("bike_reference_size");
   return [
