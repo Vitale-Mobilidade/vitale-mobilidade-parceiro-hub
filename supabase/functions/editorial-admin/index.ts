@@ -1514,7 +1514,7 @@ async function saveVideo(
   const catalog = await bikeCandidates(db);
   const existing = await videoById(db, id);
   const effectiveTranscript = transcript || existing?.transcript || "";
-  const detection = detectEditorialBikes(title, effectiveTranscript, catalog);
+  const detection = detectArticleBikes(title, effectiveTranscript, catalog);
   if (existing && transcript && transcript !== (existing.transcript ?? "")) {
     const { count } = await db
       .from("editorial_articles")
@@ -1540,7 +1540,7 @@ async function saveVideo(
         primary_bike_id:
           selectedBikeIds !== undefined
             ? (selectedBikeIds[0] ?? null)
-            : (detection.primaryBikeId ?? existing?.primary_bike_id ?? null),
+            : detection.primaryBikeId,
         related_bike_ids: selectedBikeIds !== undefined ? selectedBikeIds.slice(1) : detection.relatedBikeIds,
         content_type: detectContentType(title),
         status: "active",

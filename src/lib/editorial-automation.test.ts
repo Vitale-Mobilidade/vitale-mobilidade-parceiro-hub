@@ -23,6 +23,15 @@ const bikes = [
 const text = (heading: string) => ({ type: "text" as const, heading, text: `${heading} em detalhe.` });
 
 describe("editorial automation", () => {
+  it("não substitui Smart MT2 ausente do catálogo por Scooter ou modelos de comparação", () => {
+    const catalog = [...bikes, { bike_id: "scooter", name: "Scooter" }];
+    expect(detectArticleBikes("Smart MT2: vale a pena?", "Ela é uma scooter de entrada. A V8 Pro e a V9 Max custam mais.", catalog))
+      .toEqual({ primaryBikeId: null, relatedBikeIds: [], ambiguous: false });
+  });
+  it("preserva detecção em títulos gerais que não nomeiam um modelo desconhecido", () => {
+    expect(detectArticleBikes("Como escolher para o trajeto", "A V9 Max atende este uso.", bikes).primaryBikeId).toBe("v9_max");
+    expect(detectArticleBikes("Teste da V9 Max", "Ela tem estilo scooter.", [...bikes, { bike_id: "scooter", name: "Scooter" }]).primaryBikeId).toBe("v9_max");
+  });
   it("detecta V9 Max na transcrição sem escolher variantes mais longas", () => {
     expect(
       detectArticleBikes(

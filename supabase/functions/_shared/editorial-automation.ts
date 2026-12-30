@@ -146,6 +146,9 @@ export function detectArticleBikes(title: string, transcript: string, bikes: Bik
       ),
   );
   if (!subjects.length) {
+    // An unknown titled model must not become a different model mentioned for context.
+    if (/\b[a-z]{1,8}\d[a-z0-9]*\b/.test(titleWords))
+      return { primaryBikeId: null, relatedBikeIds: [], ambiguous: false };
     const found = detectEditorialBikes(titleWords, transcriptWords, bikes);
     return found;
   }
