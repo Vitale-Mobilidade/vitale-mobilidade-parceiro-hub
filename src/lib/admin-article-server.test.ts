@@ -24,7 +24,7 @@ import * as relevance from "../../supabase/functions/_shared/bike-relevance";
 // Deno.serve is intercepted and neither credentials nor real connections exist.
 const source = readFileSync(new URL("../../supabase/functions/editorial-admin/index.ts", import.meta.url), "utf8");
 const code = ts.transpileModule(
-  `${source}\nexport { importedVideoForGeneration, editorialProgressResponse, bikeCandidates, dueCaptionRetry, reclaimFailedCapture, rejectedDraftCanResume, generateStream, generateInto, stageStream, coverGenerate, coverPreview, generateAutomaticCover, finishQueuedCover, finishQueuedRewrite, finishQueuedCoverRender, finishQueuedPublication, ensureLiteralPublicationEvidence };\nexport function injectOfflineCover(generate, apply) { const previous = [coverGenerate, coverApply]; coverGenerate = generate; coverApply = apply; return () => { [coverGenerate, coverApply] = previous; }; }\nexport function injectPublicationChecks(check, preview, corpus) { const previous = [validate, coverPreview, readDiversityCorpus]; validate = check; coverPreview = preview; readDiversityCorpus = corpus; return () => { [validate, coverPreview, readDiversityCorpus] = previous; }; }\nexport function injectOfflineWriter(mock) { const previous = generateInto; generateInto = mock; return () => { generateInto = previous; }; }\nexport function injectOfflineAI(mock) { aiStructured = mock; }`,
+  `${source}\nexport { saveVideo, importedVideoForGeneration, editorialProgressResponse, bikeCandidates, dueCaptionRetry, reclaimFailedCapture, rejectedDraftCanResume, generateStream, generateInto, stageStream, coverGenerate, coverPreview, generateAutomaticCover, finishQueuedCover, finishQueuedRewrite, finishQueuedCoverRender, finishQueuedPublication, ensureLiteralPublicationEvidence };\nexport function injectOfflineCover(generate, apply) { const previous = [coverGenerate, coverApply]; coverGenerate = generate; coverApply = apply; return () => { [coverGenerate, coverApply] = previous; }; }\nexport function injectPublicationChecks(check, preview, corpus) { const previous = [validate, coverPreview, readDiversityCorpus]; validate = check; coverPreview = preview; readDiversityCorpus = corpus; return () => { [validate, coverPreview, readDiversityCorpus] = previous; }; }\nexport function injectOfflineWriter(mock) { const previous = generateInto; generateInto = mock; return () => { generateInto = previous; }; }\nexport function injectOfflineAI(mock) { aiStructured = mock; }`,
   {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   },
@@ -37,6 +37,7 @@ const integrationEnv: Record<string, string> = {};
 const offlineCapture = vi.fn();
 const offlineCompose = vi.fn();
 const exports: {
+  saveVideo?: (db: unknown, actor: unknown, id: string, title: string, transcript: string, bikeIds?: string[]) => Promise<unknown>;
   importedVideoForGeneration?: (db: unknown, videoId: string) => Promise<videoCatalog.VideoItem | null>;
   editorialProgressResponse?: (req: Request, run: (send: (event: unknown) => void) => Promise<void>) => Response;
   bikeCandidates?: (db: unknown) => Promise<automation.BikeCandidate[]>;
@@ -1450,4 +1451,18 @@ describe("retomada privada de metadados já importados", () => {
   it("erro de banco nunca vira autorização para gerar", async () => {
     await expect(exports.importedVideoForGeneration!(importedDb(video, inventory, { code: "offline" }), id)).rejects.toThrow("imported_video_lookup_failed");
   });
+});
+
+
+it.each([undefined, ["v9_max"]])("salvamento editorial limpa vínculo antigo sem suporte e respeita seleção explícita %j", async selected => {
+  const transcript = "A Smart MT2 é uma scooter de entrada. A V9 Max é mais cara.";
+  const previous = { youtube_id: "abcDEFG1234", title: "Smart MT2", primary_bike_id: "scooter", related_bike_ids: ["v9_max"], transcript };
+  const writes: Record<string, unknown>[] = [];
+  offlineFetch = vi.fn(async () => new Response("", { status: 404 }));
+  const db = { from: (table: string) => {
+    if (table === "bikes") return { select: async () => ({ data: [{ bike_id: "scooter", name: "Scooter" }, { bike_id: "v9_max", name: "V9 Max" }], error: null }) };
+    const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: previous, error: null }), upsert: (patch: Record<string, unknown>) => { writes.push(patch); return q; }, single: async () => ({ data: writes.at(-1), error: null }) }; return q;
+  } };
+  await exports.saveVideo!(db, { id: "owner" }, previous.youtube_id, previous.title, transcript, selected);
+  expect(writes[0]).toMatchObject({ primary_bike_id: selected ? "v9_max" : null, related_bike_ids: [] });
 });
