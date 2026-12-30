@@ -39,3 +39,5 @@ Decisão consolidada: acrescentar lookup privado e limitado para metadados já i
 | PMO e QA | Pass no escopo local | 128 testes direcionados e `pnpm validate` (TypeScript, 71 regressões e client/SSR build) passaram. Piloto produtivo precede conclusão do lote. |
 
 Sem conflito material remanescente no escopo local. A ausência de uma linha no CSV não é tratada como revogação de um registro ativo já importado para uma geração explicitamente solicitada pelo responsável. Registros inativos, históricos ou com metadados divergentes não entram no fallback. Estado: pronto para implantar no mesmo escopo já autorizado; nenhum artigo declarado gerado ou publicado por esta validação offline.
+
+ESLint direcionado passou com as regras de formatação e `any` legadas desabilitadas, mantendo as demais regras. Um `prefer-const` preexistente na variável `generated` foi corrigido sem alterar comportamento. `git diff --check` passou. Nenhum manifesto, lock, credencial, modelo, contrato de auth ou migration foi alterado.

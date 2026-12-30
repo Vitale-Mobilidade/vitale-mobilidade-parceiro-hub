@@ -1950,7 +1950,7 @@ function generateStream(req: Request, db: SupabaseClient, actor: Actor, body: Bo
           const { error: linkError } = await db.from("youtube_editorial_sources").update({ article_id: article.id }).eq("video_id", id);
           if (linkError) throw new Error("source_article_link_failed");
         }
-        let generated = await generateInto(
+        const generated = await generateInto(
           db,
           actor,
           article,
