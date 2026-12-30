@@ -2408,9 +2408,6 @@ async function finishQueuedPublication(req: Request, db: SupabaseClient, actor: 
     const corpus = await readDiversityCorpus(db, article.id);
     const diversity = screenDiversity({ id: article.id, title: article.title, summary: article.summary,
       headings: texts.map(block => block.heading ?? ""), body: texts.map(block => block.text ?? "").join(" "), conclusion: texts.at(-1)?.text ?? "" }, corpus.items);
-    const peerArticles = reviewPeers({ id: article.id, title: article.title, summary: article.summary,
-      headings: texts.map(block => block.heading ?? ""), body: texts.map(block => block.text ?? "").join(" "),
-      conclusion: texts.at(-1)?.text ?? "" }, corpus.items);
     const ids = [article.primary_bike_id, ...article.related_bike_ids].filter(Boolean) as string[];
     const catalogue = ids.length ? await db.from("bikes").select("bike_id,name,autonomy_km,motor_w,battery,capacity_people,description,short_description").in("bike_id", ids) : { data: [], error: null };
     if (catalogue.error) throw new Error("publication_catalogue_unavailable");
@@ -2427,7 +2424,7 @@ async function finishQueuedPublication(req: Request, db: SupabaseClient, actor: 
       "vitale_automatic_publication", QUALITY_SCHEMA, () => {}) as Body;
     const issues = [...(Array.isArray(assessment.issues) ? assessment.issues : ["Revisão inválida."]), ...(Array.isArray(assessment.cautionViolations) ? assessment.cautionViolations : ["Revisão factual inválida."])].map(value => str(value, 500)).filter(Boolean);
     const pass = assessment.pass === true && issues.length === 0;
-    report = { ...report, pass, issues, diversity, corpusCounts: corpus.counts, inputKey, assessment, reviewReused: cached, reviewInputCharacters: JSON.stringify(reviewPayload).length, reviewedPeerCount: peerArticles.length };
+    report = { ...report, pass, issues, diversity, corpusCounts: corpus.counts, inputKey, assessment, reviewReused: cached, reviewInputCharacters: JSON.stringify(reviewPayload).length, reviewedPeerCount: 0 };
     const checkpoint = await db.from("youtube_editorial_sources").update({ capture: { ...capture, publicationQa: report } }).eq("video_id", lease.video_id).eq("state", "publishing");
     if (checkpoint.error) throw new Error("publication_report_write_failed");
     if (!pass) {

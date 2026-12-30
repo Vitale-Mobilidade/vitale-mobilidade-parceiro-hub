@@ -36,6 +36,7 @@ const offlineAlert = vi.fn().mockResolvedValue(undefined);
 const integrationEnv: Record<string, string> = {};
 const offlineCapture = vi.fn();
 const offlineCompose = vi.fn();
+const offlinePeerRanking = vi.fn(reviewCost.reviewPeers);
 const exports: {
   saveVideo?: (db: unknown, actor: unknown, id: string, title: string, transcript: string, bikeIds?: string[]) => Promise<unknown>;
   importedVideoForGeneration?: (db: unknown, videoId: string) => Promise<videoCatalog.VideoItem | null>;
@@ -80,7 +81,7 @@ runInNewContext(code, {
       "../_shared/editorial-alert.ts": { EDITORIAL_ALERT_RECIPIENT: "guilherme@hotpipe.com.br", sendEditorialAlert: offlineAlert },
       "../_shared/site-analytics.ts": siteAnalytics,
       "../_shared/admin-growth.ts": adminGrowth,
-      "../_shared/editorial-review-cost.ts": reviewCost,
+      "../_shared/editorial-review-cost.ts": { ...reviewCost, reviewPeers: offlinePeerRanking },
       "../_shared/editorial-contract.ts": contract,
       "../_shared/editorial-foundation.ts": foundation,
       "../_shared/editorial-automation.ts": automation,
@@ -1172,6 +1173,21 @@ describe("automatic publication uses the leased daily pipeline", () => {
       expect(filters).toContainEqual(["editorial_articles", "status", "draft"]);
       expect(reviewer).toHaveBeenCalledOnce();
       expect(reviewer.mock.calls[0][1]).toContain('"bikes":[]');
+    } finally { restore(); }
+  });
+  it("publishes with factual QA and diversity telemetry without ranking peers a second time", async () => {
+    const { db, writes } = publicationDb();
+    const restore = exports.injectPublicationChecks!(async () => [], async () => Response.json({ image: "offline-cover" }), async () => ({
+      items: [{ id: "other", title: "Outra bike", summary: "Um assunto diferente.", headings: ["Outro uso"], body: "Texto de outra bike." }], counts: { published: 1 },
+    }));
+    offlinePeerRanking.mockClear();
+    const reviewer = vi.fn(async () => ({ pass: true, issues: [], cautionViolations: [], qualityScore: 94 }));
+    exports.injectOfflineAI!(reviewer);
+    try {
+      expect(await (await exports.finishQueuedPublication!(req, db, { id: "owner" }, lease)).json()).toMatchObject({ status: "published" });
+      expect(offlinePeerRanking).not.toHaveBeenCalled();
+      expect(reviewer).toHaveBeenCalledOnce();
+      expect(writes[0].patch.capture).toMatchObject({ publicationQa: { pass: true, reviewedPeerCount: 0, diversity: { score: expect.any(Number) } } });
     } finally { restore(); }
   });
   it("reuses only an exact approved checkpoint and reruns all local checks", async () => {
