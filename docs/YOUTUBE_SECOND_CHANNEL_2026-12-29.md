@@ -103,3 +103,7 @@ O responsável autorizou nesta thread: “pode publicar e fazer” e acrescentou
 A associação é opcional no contrato atual: `generateInto` aceita lista vazia e grava `primary_bike_id=null`; sem correspondência real no catálogo, a detecção pode retornar zero Bikes; `radarPlanIssue` não exige Radar quando não há ofertas associadas. A capa sem referência de produto usa o assunto editorial, sem inventar um modelo. Os testes de publicação para ambos os canais já usam artigo sem Bike associada e mantêm os gates factuais. Vídeos sem entidade do catálogo devem conservar o assunto da transcrição e publicar sem vínculo comercial inventado; não criar uma Bike nem bloquear por essa ausência.
 
 Checks remotos da PR191 antes do release: Vercel e Netlify preview aprovados; nenhum preview promovido. Rollback permanece `dd8660fb7879cbd67aa5c99a1e62841495ae7e05`, preservando todas as fontes e artigos. Estado desta atualização: release autorizado, execução em andamento.
+
+## Recibo de ativação
+
+PR191 integrada em main (fd9d867e). Captura foi ativada com OAuth separado do Analisa e validação do canal. Backend implantado em 29/12 15:51:20 UTC; interface publicada pelo fluxo nativo do Lovable. Credenciais do principal preservadas. As 12 fontes da série confirmam channelId Analisa e igualdade entre transcrição persistida e captura. O estado final de publicação consta em EDITORIAL_BATCH_OPERATIONS_2026-12-30.md.

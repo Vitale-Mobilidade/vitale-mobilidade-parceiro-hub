@@ -41,3 +41,7 @@ Decisão consolidada: acrescentar lookup privado e limitado para metadados já i
 Sem conflito material remanescente no escopo local. A ausência de uma linha no CSV não é tratada como revogação de um registro ativo já importado para uma geração explicitamente solicitada pelo responsável. Registros inativos, históricos ou com metadados divergentes não entram no fallback. Estado: pronto para implantar no mesmo escopo já autorizado; nenhum artigo declarado gerado ou publicado por esta validação offline.
 
 ESLint direcionado passou com as regras de formatação e `any` legadas desabilitadas, mantendo as demais regras. Um `prefer-const` preexistente na variável `generated` foi corrigido sem alterar comportamento. `git diff --check` passou. Nenhum manifesto, lock, credencial, modelo, contrato de auth ou migration foi alterado.
+
+## Recibo de ativação
+
+PR192 integrada em main (cf9245fb); backend implantado em 30/12 14:54:05 UTC, source hash adc9f5bf618594e3b368a9ed9376056024445dc631217b491b10ddd3b30c7af1. Piloto V9 Max e as demais fontes foram gerados pelo cadastro importado quando ausentes do CSV válido. Nenhuma linha da planilha foi alterada. Seis artigos já publicados até15:31 UTC; fechamento do lote em EDITORIAL_BATCH_OPERATIONS_2026-12-30.md.

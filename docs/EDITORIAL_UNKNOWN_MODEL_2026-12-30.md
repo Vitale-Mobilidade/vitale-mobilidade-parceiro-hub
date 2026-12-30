@@ -35,3 +35,9 @@ Aceite: Smart MT2 não vira Scooter/V8/V9; artigo e metadados do vídeo podem pe
 | PMO e QA | Pass no escopo local | 144 testes dirigidos, lint direcionado, `git diff --check` e `pnpm validate` com 71 regressões/TypeScript/build passaram. |
 
 Estado: pronto para implantação isolada no mesmo escopo autorizado. O artigo Smart MT2 segue retido até retirar os vínculos incorretos, revisar o nome/modelo no texto e passar pelo QA final independente. Nenhum `Pass` local equivale a aprovação desse rascunho produtivo.
+
+## Recibo de ativação
+
+PR193 integrada em main (010daa35); backend implantado em 30/12 15:07:22 UTC, source hash 5aa4b8d9d48176823220d55772a49afd88cf15f18ac66c230a6792c2dc8342d9. Smart MT2 teve associações de artigo/vídeo limpas com CAS e snapshot integral em editorial_model_association_corrected. Capa própria já gerada, sem vínculo fictício; revisão final segue no fluxo de correção do contexto de preço. Fechamento em EDITORIAL_BATCH_OPERATIONS_2026-12-30.md.
+
+Fechamento: Smart MT2 publicada com QA aprovado (95), sem primary/related no artigo ou vídeo e zero Radar. URL: https://vitalemobilidade.com/conteudos/smart-mt2-onde-esta-a-pegadinha-da-bicicleta-eletrica-barata .
