@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
       },
     );
     if (journey) {
-      const { error } = await db.rpc("record_links_journey", { p_session: journey.session, p_sequence: journey.sequence, p_stage: journey.stage, p_path: journey.path, p_choice: journey.choice, p_bike_id: journey.bikeId });
+      const { error } = await db.rpc("record_links_journey", { p_session: journey.session, p_sequence: journey.sequence, p_stage: journey.stage, p_path: journey.path, p_choice: journey.choice, p_bike_id: journey.bikeId, ...(journey.source ? { p_source: journey.source } : {}) });
       return respond(error ? 503 : 204);
     }
     if (elementBatch) {

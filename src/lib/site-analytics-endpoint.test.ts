@@ -229,6 +229,16 @@ describe("links journey collector", () => {
     expect((await on.handler(post(hit))).status).toBe(204);
     expect(on.rpc).toHaveBeenCalledExactlyOnceWith("record_links_journey", { p_session:hit.session,p_sequence:0,p_stage:"landing",p_path:"/links",p_choice:"",p_bike_id:"" });
   });
+  it("records only the validated source of the landing", async () => {
+    const h = harness(true, false, false, true);
+    expect((await h.handler(post({ ...hit, source: "tiktok" }))).status).toBe(204);
+    expect(h.rpc).toHaveBeenCalledExactlyOnceWith(
+      "record_links_journey",
+      expect.objectContaining({ p_source: "tiktok" }),
+    );
+    expect((await h.handler(post({ ...hit, source: "https://www.tiktok.com/" }))).status).toBe(400);
+    expect(h.rpc).toHaveBeenCalledTimes(1);
+  });
   it("rejects PII, arbitrary destinations and external origins", async () => {
     const h = harness(true,false,false,true);
     expect((await h.handler(post({...hit,email:"private@example.com"}))).status).toBe(400);

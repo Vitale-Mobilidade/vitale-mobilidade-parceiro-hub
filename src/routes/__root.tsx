@@ -170,7 +170,7 @@ function RootComponent() {
   );
   // Captura na hidratação e quando a navegação cliente muda a URL de entrada.
   useEffect(() => {
-    startLinksJourney(() => import.meta.env.PROD && import.meta.env.VITE_LINKS_JOURNEY_ENABLED === "true" && import.meta.env.VITE_SITE_ANALYTICS_ENABLED !== "false" && !googleAnalyticsDisabled(), path);
+    startLinksJourney(() => import.meta.env.PROD && import.meta.env.VITE_LINKS_JOURNEY_ENABLED === "true" && import.meta.env.VITE_SITE_ANALYTICS_ENABLED !== "false" && !googleAnalyticsDisabled(), path, new URL(href, window.location.origin).search);
     if (shouldCaptureQuizAttribution(window.location.pathname)) captureQuizAttribution();
     if (!isMemberPrivatePath(window.location.pathname)) {
       siteAnalytics.pageView(window.location.href);

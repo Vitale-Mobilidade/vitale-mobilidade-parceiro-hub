@@ -1624,6 +1624,7 @@ export type Database = {
           path: string
           sequence: number
           session_id: string
+          source: string | null
           stage: string
         }
         ComputedFields: never
@@ -1634,6 +1635,7 @@ export type Database = {
           path: string
           sequence: number
           session_id: string
+          source?: string | null
           stage: string
         }
         Update: {
@@ -1643,6 +1645,7 @@ export type Database = {
           path?: string
           sequence?: number
           session_id?: string
+          source?: string | null
           stage?: string
         }
         Relationships: []
@@ -4712,10 +4715,20 @@ export type Database = {
         }
         Returns: Json
       }
-      admin_links_journeys: {
-        Args: { p_end: string; p_offset?: number; p_start: string }
-        Returns: Json
-      }
+      admin_links_journeys:
+        | {
+            Args: { p_end: string; p_offset?: number; p_start: string }
+            Returns: Json
+          }
+        | {
+            Args: {
+              p_end: string
+              p_offset: number
+              p_source: string
+              p_start: string
+            }
+            Returns: Json
+          }
       admin_listing_summary: { Args: { p_id: string }; Returns: Json }
       admin_member_metrics: {
         Args: { p_actor: string; p_days?: number }
@@ -5632,17 +5645,30 @@ export type Database = {
         }
         Returns: undefined
       }
-      record_links_journey: {
-        Args: {
-          p_bike_id: string
-          p_choice: string
-          p_path: string
-          p_sequence: number
-          p_session: string
-          p_stage: string
-        }
-        Returns: undefined
-      }
+      record_links_journey:
+        | {
+            Args: {
+              p_bike_id: string
+              p_choice: string
+              p_path: string
+              p_sequence: number
+              p_session: string
+              p_stage: string
+            }
+            Returns: undefined
+          }
+        | {
+            Args: {
+              p_bike_id: string
+              p_choice: string
+              p_path: string
+              p_sequence: number
+              p_session: string
+              p_source: string
+              p_stage: string
+            }
+            Returns: undefined
+          }
       record_offers_group_funnel: {
         Args: {
           p_bike_id: string

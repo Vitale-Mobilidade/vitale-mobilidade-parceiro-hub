@@ -1,7 +1,9 @@
+import { bioSourceFromSearch } from "./bio-source";
 import {
   journeyPath,
   validateJourneyHit,
   type BioChoice,
+  type BioSource,
   type JourneyHit,
   type JourneyStage,
 } from "../../supabase/functions/_shared/links-journey";
@@ -12,6 +14,7 @@ type State = {
   last: number;
   sequence: number;
   path: string;
+  source?: BioSource;
 };
 type Options = {
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -80,6 +83,7 @@ export function makeLinksJourney(options: Options) {
       path,
       choice,
       bikeId,
+      ...(stage === "landing" ? { source: current.source ?? "unknown" } : {}),
     });
     if (!hit) return;
     current.sequence++;
@@ -96,17 +100,18 @@ export function makeLinksJourney(options: Options) {
     }
   };
   return {
-    page(pathname: string) {
+    page(pathname: string, source: BioSource = "unknown") {
       const current = load();
       const path = journeyPath(pathname);
       if (!path) return;
-      if (!current && path === "/links" && options.allowed()) {
+      if (path === "/links" && options.allowed() && (!current || (current.source ?? "unknown") !== source)) {
         state = {
           id: options.uuid(),
           started: options.now(),
           last: options.now(),
           sequence: 0,
           path,
+          source,
         };
         // Persist before emit so a full document navigation can continue this session.
         try {
@@ -139,7 +144,7 @@ export function makeLinksJourney(options: Options) {
   };
 }
 let active: ReturnType<typeof makeLinksJourney> | undefined;
-export function startLinksJourney(allowed: () => boolean, pathname: string) {
+export function startLinksJourney(allowed: () => boolean, pathname: string, search = "") {
   if (typeof window === "undefined") return;
   try {
     if (!active)
@@ -161,7 +166,7 @@ export function startLinksJourney(allowed: () => boolean, pathname: string) {
           ),
       });
     // Router state can commit before the browser URL changes during navigation.
-    active.page(pathname);
+    active.page(pathname, bioSourceFromSearch(search));
   } catch {
     /* SSR/storage/analytics cannot break navigation */
   }

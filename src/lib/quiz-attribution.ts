@@ -124,6 +124,7 @@ export function resolveQuizAttribution(
   now: Date = new Date(),
 ): QuizAttribution {
   const urlUtms = parseUtmsFromUrl(href);
+  const bioEntry = /^(?:https?:\/\/[^/?#]+)?\/links\/?(?:[?#]|$)/i.test(href);
   let stored: QuizAttribution | null = null;
   try {
     stored = storage ? safeParse(storage.getItem(QUIZ_ATTRIBUTION_KEY)) : null;
@@ -138,7 +139,7 @@ export function resolveQuizAttribution(
   } else if (hasAnyUtm(urlUtms)) {
     // Nova entrada com campanha => substitui integralmente o conjunto da sessão.
     next = { ...urlUtms, source_url: href, entry_at: now.toISOString() };
-  } else if (stored) {
+  } else if (stored && !bioEntry) {
     // Mesma sessão, navegação interna / query removida pelo React => preserva.
     next = { ...stored, source_url: stored.source_url ?? href };
   } else {

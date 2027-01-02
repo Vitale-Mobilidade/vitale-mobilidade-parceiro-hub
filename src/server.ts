@@ -2,6 +2,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { bioEntryRedirect } from "./lib/bio-source";
 import { legacyRedirect } from "./lib/legacy-redirects";
 import {
   legacyBikeRedirectResponse,
@@ -103,6 +104,13 @@ export default {
       // Cutover Etapa 9: redirect permanente real antes do SSR (rollback = remover este bloco).
       if (request.method === "GET" || request.method === "HEAD") {
         const url = new URL(request.url);
+        const bioTarget = bioEntryRedirect(url, request.headers.get("referer"));
+        if (bioTarget) {
+          return new Response(null, {
+            status: 302,
+            headers: { location: bioTarget, "cache-control": "private, no-store", vary: "Referer" },
+          });
+        }
         if (/^\/grupodeofertas\/?$/.test(url.pathname)) {
           const { fetchOffersGroupDestination } = await import("./lib/offers-group-repository.server");
           return new Response(null, { status: 302, headers: {
@@ -130,11 +138,16 @@ export default {
         }
       }
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
-      return applyPublicDocumentStatus(
+      const response = applyPublicDocumentStatus(
         request,
-        await normalizeCatastrophicSsrResponse(response),
+        await normalizeCatastrophicSsrResponse(await handler.fetch(request, env, ctx)),
       );
+      if (/^\/links\/?$/.test(new URL(request.url).pathname)) {
+        const headers = new Headers(response.headers);
+        headers.append("vary", "Referer");
+        return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+      }
+      return response;
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {

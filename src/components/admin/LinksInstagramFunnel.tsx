@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import {
   BIO_CHOICES,
+  BIO_SOURCE_LABELS,
   type JourneyReport,
   type JourneyStep,
 } from "../../../supabase/functions/_shared/links-journey";
@@ -65,7 +66,7 @@ export function LinksInstagramFunnel({
       label: "Entraram na bio",
       value: data?.sessions,
       description: "Sessões de navegação",
-      icon: Instagram,
+      icon: Route,
     },
     {
       label: "Escolheram um botão",
@@ -91,8 +92,8 @@ export function LinksInstagramFunnel({
       <section className="grid gap-4 rounded-2xl bg-ink p-6 text-background sm:grid-cols-[1fr_auto] sm:items-center">
         <div>
           <div className="flex items-center gap-2 text-sm font-bold text-mint">
-            <Instagram size={18} aria-hidden="true" />
-            Instagram · link da bio
+            <Route size={18} aria-hidden="true" />
+            Aquisição pela bio
           </div>
           <h2 className="mt-3 text-2xl font-bold">
             Uma entrada. Vários caminhos.
@@ -108,7 +109,7 @@ export function LinksInstagramFunnel({
             {views === undefined ? "—" : numbers.format(views)}
           </dd>
           <dd className="mt-1 text-sm text-background/75">
-            Inclui acessos anteriores e repetidos
+            Todas as origens, incluindo acessos repetidos
           </dd>
         </dl>
       </section>
@@ -282,7 +283,7 @@ export function LinksInstagramFunnel({
             <details key={journey.session} className="group py-4">
               <summary className="cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-action">
                 <span className="font-semibold">
-                  Sessão {numbers.format(offset + i + 1)}
+                  Sessão {numbers.format(offset + i + 1)} · {BIO_SOURCE_LABELS[journey.source ?? "unknown"]}
                 </span>
                 <span className="ml-3 text-sm text-muted-foreground">
                   {new Date(journey.startedAt).toLocaleString("pt-BR", {
@@ -344,9 +345,9 @@ export function LinksInstagramFunnel({
       <p className="text-sm leading-relaxed text-muted-foreground">
         WhatsApp, YouTube, Instagram e Spotify: medimos o clique de saída, sem
         presumir entrada no grupo, visualização ou novo seguidor. Clique em
-        oferta não comprova compra. Origem Instagram corresponde ao canal
-        definido para o link da bio. Dados detalhados disponíveis por até 30
-        dias, fora de Growth.
+        oferta não comprova compra. As jornadas antigas e os acessos sem
+        indicação de canal aparecem como origem não identificada. Dados
+        detalhados disponíveis por até 30 dias.
       </p>
     </div>
   );

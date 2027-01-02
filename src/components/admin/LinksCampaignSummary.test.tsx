@@ -34,6 +34,7 @@ const sample: JourneyReport = {
     {
       session: "12345678-1234-4123-8123-123456789abc",
       startedAt: "2026-11-22T20:00:00Z",
+      source: "tiktok",
       steps: [
         {
           sequence: 0,
@@ -86,7 +87,8 @@ describe("Instagram funnel presentation", () => {
     expect(html).toContain("80%");
     expect(html).toContain("50%");
     expect(html).toContain("20%");
-    expect(html).toContain("Sessão 1");
+    expect(html).toContain("Sessão 1 · TikTok");
+    expect(html).not.toContain("Instagram · link da bio");
     expect(html).toContain("Escolheu Radar de preços");
     expect(html).toContain("Clique em oferta não comprova compra");
     expect(html).not.toContain(sample.journeys[0].session);

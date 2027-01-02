@@ -16,13 +16,13 @@ export const Route = createFileRoute("/admin/campanhas")({
       {
         name: "description",
         content:
-          "Resultados das campanhas Vitale: cliques no banner Wosi e jornadas anônimas do Instagram.",
+          "Resultados das campanhas Vitale: cliques no banner Wosi e jornadas anônimas da bio por origem.",
       },
       { property: "og:title", content: "Campanhas Vitale" },
       {
         property: "og:description",
         content:
-          "Jornadas anônimas, oito destinos e ações observadas da bio ao site Vitale.",
+          "Jornadas anônimas por origem e ações observadas da bio ao site Vitale.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -112,9 +112,9 @@ function Campaigns() {
         startDate={range.startDate}
         endDate={range.endDate}
       />
-      <section aria-labelledby="instagram-campaign-heading">
-        <h2 id="instagram-campaign-heading" className="mb-4 text-2xl font-bold">
-          Instagram · Link da bio
+      <section aria-labelledby="bio-campaign-heading">
+        <h2 id="bio-campaign-heading" className="mb-4 text-2xl font-bold">
+          Link da bio
         </h2>
         <LinksCampaignSummary
           key={`${range.startDate}:${range.endDate}`}

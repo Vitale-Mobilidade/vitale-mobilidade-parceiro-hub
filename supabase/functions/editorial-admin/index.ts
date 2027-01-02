@@ -1,3 +1,4 @@
+import { isBioSource } from "../_shared/links-journey.ts";
 import { publishPodcastOnInstagram, publishScheduledPodcastInstagram, verifyPodcastInstagramConnection } from "./podcast-instagram.ts";
 import { readPodcastDashboard, readPodcastInstagramDrafts, readPodcastInstagramPosts } from "./podcast-dashboard.ts";
 import { notifyPodcastError } from "./podcast-alert.ts";
@@ -2988,7 +2989,11 @@ Deno.serve(async (req) => {
       catch (error) { return json(req, { error: error instanceof Error ? error.message : "Período inválido" }, 400); }
       const offset = body.offset ?? 0;
       if (!Number.isInteger(offset) || Number(offset) < 0 || Number(offset) > 10000 || Number(offset) % 20 !== 0) return json(req, { error: "Página inválida." }, 400);
-      const { data, error } = await db.rpc("admin_links_journeys", { p_start: range.startDate, p_end: range.endDate, p_offset: Number(offset) });
+      const source = body.source ?? "all";
+      if (source !== "all" && !isBioSource(source)) return json(req, { error: "Origem inválida." }, 400);
+      const { data, error } = await db.rpc("admin_links_journeys", {
+        p_start: range.startDate, p_end: range.endDate, p_offset: Number(offset), p_source: source,
+      });
       if (error || !data) return json(req, { error: "Jornadas indisponíveis." }, 503);
       return json(req, { ...data, collectionEnabled: Deno.env.get("LINKS_JOURNEY_ENABLED") === "true" });
     }

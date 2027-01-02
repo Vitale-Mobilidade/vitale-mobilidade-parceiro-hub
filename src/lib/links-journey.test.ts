@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { bioEntryRedirect, bioSourceFromSearch } from "./bio-source";
+import { attributionPayload, resolveQuizAttribution } from "./quiz-attribution";
 import { makeLinksJourney } from "./links-journey";
 import { validateJourneyHit } from "../../supabase/functions/_shared/links-journey";
 const id = "12345678-1234-4123-8123-123456789abc";
@@ -94,6 +96,48 @@ describe("anonymous bio journey", () => {
     expect(h.send).toHaveBeenCalledTimes(2);
     expect(h.values.size).toBe(0);
   });
+  it("starts a new journey when another channel enters through the same tab", () => {
+    const h = setup();
+    h.opts.uuid = vi.fn()
+      .mockReturnValueOnce(id)
+      .mockReturnValueOnce("abcdef12-1234-4123-8123-123456789abc");
+    const tracker = makeLinksJourney(h.opts);
+    tracker.page("/links", "instagram");
+    tracker.page("/links", "tiktok");
+    tracker.click("quiz", "/links");
+    expect(h.send.mock.calls.map(([hit]) => [hit.session, hit.sequence, hit.source]))
+      .toEqual([
+        [id, 0, "instagram"],
+        ["abcdef12-1234-4123-8123-123456789abc", 0, "tiktok"],
+        ["abcdef12-1234-4123-8123-123456789abc", 1, undefined],
+      ]);
+  });
+  it("uses the observed entry for both the journey and the Quiz lead", () => {
+    const h = setup();
+    const bio = new URL("https://vitalemobilidade.com/links?utm_source=instagram&utm_medium=social&utm_campaign=bio");
+    const corrected = bioEntryRedirect(bio, "https://www.tiktok.com/@vitalemobilidade");
+    expect(corrected).toBe("/links?utm_medium=social&utm_campaign=bio&utm_source=tiktok");
+    expect(bioEntryRedirect(new URL(corrected!, bio), "https://www.tiktok.com/")).toBeNull();
+    expect(bioSourceFromSearch(new URL(corrected!, bio).search)).toBe("tiktok");
+    resolveQuizAttribution(corrected!, h.opts.storage);
+    expect(attributionPayload(resolveQuizAttribution("/quiz", h.opts.storage)))
+      .toMatchObject({ traffic_origin: "tiktok", utm_source: "tiktok" });
+    resolveQuizAttribution("/links", h.opts.storage);
+    expect(attributionPayload(resolveQuizAttribution("/quiz", h.opts.storage)).traffic_origin)
+      .toBeNull();
+  });
+  it("preserves valid tags without referrer and leaves unproven channels unidentified", () => {
+    const bio = new URL("https://vitalemobilidade.com/links");
+    expect(bioEntryRedirect(bio, "https://l.instagram.com/")).toBe("/links?utm_source=instagram");
+    expect(bioEntryRedirect(bio, "https://instagram.com.example.org/")).toBeNull();
+    expect(bioEntryRedirect(bio, "https://nottiktok.com/")).toBeNull();
+    expect(bioEntryRedirect(bio, null)).toBeNull();
+    expect(bioSourceFromSearch(bio.search)).toBe("unknown");
+    expect(bioSourceFromSearch("?utm_source=instagram")).toBe("instagram");
+    expect(bioSourceFromSearch("?utm_source=tiktok")).toBe("tiktok");
+    expect(bioSourceFromSearch("?utm_source=tiktok&utm_source=instagram")).toBe("unknown");
+    expect(bioEntryRedirect(new URL("?utm_source=tiktok&utm_source=instagram", bio), null)).toBe("/links");
+  });
   it("caps at 100 events and swallows network failures without delaying navigation", () => {
     const h = setup();
     h.send.mockImplementation(() => {
@@ -118,6 +162,8 @@ describe("anonymous bio journey", () => {
     expect(validateJourneyHit(hit)).toEqual(hit);
     for (const changed of [
       { email: "x" },
+      { source: "https://tiktok.com/" },
+      { source: "tiktok", stage: "page_view", sequence: 1 },
       { path: "/links?email=x" },
       { path: "/admin" },
       { sequence: 101 },

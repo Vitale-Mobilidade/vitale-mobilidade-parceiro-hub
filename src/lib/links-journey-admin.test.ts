@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { describe, it, expect, vi } from "vitest";
 import { growthRange } from "../../supabase/functions/_shared/growth-range";
+import { isBioSource } from "../../supabase/functions/_shared/links-journey";
 const source = readFileSync(
   new URL("../../supabase/functions/editorial-admin/index.ts", import.meta.url),
   "utf8",
@@ -25,6 +26,7 @@ async function run(
     req: {},
     db: { rpc },
     growthRange,
+    isBioSource,
     Deno: { env: { get: () => undefined } },
     json: (_req: unknown, data: unknown, status = 200) => ({ data, status }),
   });
@@ -50,12 +52,20 @@ describe("bio journey admin", () => {
       p_start: "2026-11-20",
       p_end: "2026-11-22",
       p_offset: 20,
+      p_source: "all",
     });
     for (const offset of [-1, 1, 10001, "20"]) {
       const x = await run("admin", { offset });
       expect(x.response.status).toBe(400);
       expect(x.rpc).not.toHaveBeenCalled();
     }
+  });
+  it("passes a validated channel filter and rejects arbitrary strings", async () => {
+    const tiktok = await run("admin", { source: "tiktok" });
+    expect(tiktok.rpc).toHaveBeenCalledWith("admin_links_journeys", expect.objectContaining({ p_source: "tiktok" }));
+    const invalid = await run("admin", { source: "https://tiktok.com" });
+    expect(invalid.response.status).toBe(400);
+    expect(invalid.rpc).not.toHaveBeenCalled();
   });
   it("does not return zero when reading fails", async () => {
     expect((await run("admin", {}, true)).response.status).toBe(503);

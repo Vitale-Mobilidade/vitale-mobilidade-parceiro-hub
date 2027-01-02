@@ -1,4 +1,13 @@
-/** Fixed, PII-free vocabulary for the Instagram bio journey. */
+/** Fixed, PII-free vocabulary for the bio journey. */
+export const BIO_SOURCE_LABELS = {
+  instagram: "Instagram",
+  tiktok: "TikTok",
+  unknown: "Origem não identificada",
+} as const;
+export type BioSource = keyof typeof BIO_SOURCE_LABELS;
+export function isBioSource(value: unknown): value is BioSource {
+  return typeof value === "string" && Object.hasOwn(BIO_SOURCE_LABELS, value);
+}
 export const BIO_CHOICES = [
   { id: "youtube_video", label: "Vídeos no YouTube", external: true },
   { id: "quiz", label: "Quiz da bike ideal", external: false },
@@ -28,6 +37,7 @@ export type JourneyHit = {
   path: string;
   choice: BioChoice | "";
   bikeId: string;
+  source?: BioSource;
 };
 export function journeyPath(value: unknown): string | null {
   if (typeof value !== "string" || value.length > 220 || /[?#]/.test(value))
@@ -44,7 +54,7 @@ export function validateJourneyHit(value: unknown): JourneyHit | null {
   const v = value as Record<string, unknown>;
   if (
     Object.keys(v).sort().join() !==
-    ["event", "session", "sequence", "stage", "path", "choice", "bikeId"]
+    ["event", "session", "sequence", "stage", "path", "choice", "bikeId", ...(Object.hasOwn(v, "source") ? ["source"] : [])]
       .sort()
       .join()
   )
@@ -64,6 +74,8 @@ export function validateJourneyHit(value: unknown): JourneyHit | null {
   )
     return null;
   const stage = v.stage as JourneyStage;
+  const source = v.source;
+  if (Object.hasOwn(v, "source") && (stage !== "landing" || !isBioSource(source))) return null;
   if (typeof v.bikeId !== "string" || !/^(?:[a-z0-9_]{1,64})?$/.test(v.bikeId))
     return null;
   if (stage === "landing" && (v.sequence !== 0 || path !== "/links"))
@@ -90,6 +102,7 @@ export function validateJourneyHit(value: unknown): JourneyHit | null {
     path,
     choice: v.choice as BioChoice | "",
     bikeId: v.bikeId,
+    ...(isBioSource(source) ? { source } : {}),
   };
 }
 export type JourneyStep = {
@@ -115,6 +128,6 @@ export type JourneyReport = {
     converted: number;
   }>;
   conversions: Array<{ stage: JourneyStage; sessions: number }>;
-  journeys: Array<{ session: string; startedAt: string; steps: JourneyStep[] }>;
+  journeys: Array<{ session: string; startedAt: string; source?: BioSource; steps: JourneyStep[] }>;
   offset: number;
 };
